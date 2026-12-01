@@ -70,7 +70,7 @@ lang_ref: /LoRA-Fine-Tuning-a-35B-MoE-Model-with-a-Hand-Written-Training-Loop-EN
 - 필터 학습에는 질문, 후보 문서 10개, 문서별 정답 여부가 필요
 - 학습 데이터는 LLM을 이용하여 생성했다.
 
-## 1단계: 질문 생성
+## 질문 생성
 - **매뉴얼 문서 하나를 LLM에게 주고 "이 문서로 답할 수 있는 사용자 질문"을 만들게 한다.** 
 - 그러면 그 문서가 곧 그 질문의 정답 문서 
 - 매뉴얼 문서 1,670개 중 **테스트셋 정답 문서 221개를 뺀** 1,449개 
@@ -87,7 +87,7 @@ lang_ref: /LoRA-Fine-Tuning-a-35B-MoE-Model-with-a-Hand-Written-Training-Loop-EN
 
 <br>
 
-## 2단계: 문서 후보 만들기
+## 문서 후보 만들기
 - 생성한 질문마다 **운영중인 에이전트와 똑같은 구조의 retrieval**을 돌려 문서 후보 10개 추출
   - 무작위로 고른 문서 9개를 오답으로 넣으면 문제가 너무 쉬워지기 때문
   - 실제 검색을 돌리면 정답과 비슷한 문서들이 후보에 들어오고, 필터가 서비스에서 마주치는 "비슷한 문서 중 가장 구체적으로 맞는 것 고르기"를 그대로 연습하게 된다.
@@ -95,8 +95,8 @@ lang_ref: /LoRA-Fine-Tuning-a-35B-MoE-Model-with-a-Hand-Written-Training-Loop-EN
 
 <br>
 
-## 3단계: 학습 데이터 형식
-후보까지 준비되면 예시 하나를 chat 형식 메시지 세 개로 만든다.
+## 학습 데이터 형식
+- 예시 하나를 파인튜닝에 필요한 chat template 메시지로 만든다.
 
 ```
 [system]
@@ -123,15 +123,14 @@ lang_ref: /LoRA-Fine-Tuning-a-35B-MoE-Model-with-a-Hand-Written-Training-Loop-EN
 [10] N
 ```
 
-출력을 "정답 번호 나열"이 아니라 **문서마다 한 줄 Y/N**으로 정한 이유는 점수 때문이다. 줄마다 Y/N 자리가 하나씩 있으므로, 그 자리에서 모델이 Y에 준 확률을 그 문서의 점수로 쓸 수 있다. 번호를 나열하는 형식에서는 문서별 확률을 깔끔하게 얻기 어렵다.
+- 출력을 "정답 번호 나열"이 아니라 **문서마다 한 줄 Y/N**으로 정한 이유는 문서별로 판단에 대한 확신을 점수로 주기 위함
+- 줄마다 Y/N 자리가 하나씩 있으므로, 그 자리에서 모델이 Y를 생성한 확률을 그 문서의 점수로 쓸 수 있다.
+  - 번호를 나열하는 형식에서는 문서별 확률을 깔끔하게 얻기 어렵다.
 
 <br>
 
-## 4단계: 문항 고르기와 split
-
-- **train에는 정답 섹션이 모두 후보 10개 안에 있는 문항만 썼다** (3,341문항). 정답이 후보에 하나도 없는 211문항과, 정답 둘 중 하나만 후보에 들어온 multi-hop 331문항은 뺐다. 한계도 하나 있다. 출처 섹션이 아닌 후보가 실제로는 답을 담고 있는 경우를 따로 점검하지 않았다(LLM으로 전수 점검하면 $30~60로 추정되어 생략). 그런 후보는 N 라벨로 남으므로 모델이 덜 고르는 쪽으로 치우칠 수 있다.
-- **val은 출처 섹션 단위로 뗐다.** 문항을 무작위로 나누면 같은 섹션에서 나온 다른 질문이 train과 val에 나뉘어 들어간다. 그러면 val 점수가 "처음 보는 문서를 얼마나 잘 판단하나"가 아니라 "학습 때 본 문서를 얼마나 기억하나"를 재게 된다. 섹션이 train과 val에 걸친 multi-hop 문항 88개는 버렸다.
-- **test는 평가 테스트셋 300문항 전부**다.
+## 만들어진 데이터셋의 특징 
+- train 정답 문서가 후보 10개 안에 모두 있는 경우만 학습 데이터셋으로 사용 
 
 | split | 문항 (single / multi) | Y / N 라벨 수 | 토큰 중앙값 / 최대 | 합계 |
 |---|---|---|---|---|
@@ -139,42 +138,184 @@ lang_ref: /LoRA-Fine-Tuning-a-35B-MoE-Model-with-a-Hand-Written-Training-Loop-EN
 | val | 303 (268 / 35) | 338 / 2,692 | 8,478 / 13,302 | 2.6M |
 | test | 300 (240 / 60) | 343 / 2,657 | 8,432 / 12,770 | 2.5M |
 
-이 표에서 뒤의 학습 코드를 결정한 숫자가 둘 있다.
+- **예시 하나가 8천~1만 4천 토큰이다.** 문서 10개의 본문이 통째로 들어가기 때문
+- **라벨의 88%가 N이다.** 후보 10개 중 정답은 1~2개뿐이다. 전부 N이라고 답해도 88%를 맞히므로 모델이 "웬만하면 N" 쪽으로 기울 위험이 있다. 
+  - 성능이 떨어질 경우에 대비해 Y 토큰의 loss를 몇 배로 세는 옵션(`--y-weight`)을 두었다. 
 
-**예시 하나가 8천~1만 4천 토큰이다.** 문서 10개의 본문이 통째로 들어가기 때문이다. 이 길이 때문에 메모리를 아끼는 장치가 여러 개 필요해졌다.
-
-**라벨의 88%가 N이다.** 후보 10개 중 정답은 1~2개뿐이다. 전부 N이라고 답해도 88%를 맞히므로 모델이 "웬만하면 N" 쪽으로 기울 위험이 있다. 대응은 두 가지를 준비했다.
-
-1. 평가를 Y/N 글자가 아니라 **Y 확률 + 임계값**으로 한다. 모델이 N 쪽으로 기울어도 임계값을 0.5 아래로 잡으면 상당 부분 되돌릴 수 있다.
-2. 학습 코드에 Y 토큰의 loss를 몇 배로 세는 옵션(`--y-weight`)을 둔다. 기본값은 1(가중치 없음)이다.
-
-서비스에서도 정답은 후보 10개 중 1~2개이므로 이 비율이 실제 분포다. 그래서 가중치 없이 먼저 학습하고, val의 Y 확률 분포를 본 뒤에 가중치가 필요한지 판단하기로 했다. 결론부터 말하면 필요 없었다.
+- 서비스에서도 정답은 후보 10개 중 1~2개이므로 이 비율이 실제 분포다. 그래서 가중치 없이 먼저 학습하고, val의 Y 확률 분포를 본 뒤에 가중치가 필요한지 판단하기로 했다. 
+- 결론은 없이도 성능 잘 나왔다
 
 <br>
 
 # 학습 루프 구현
-이제 학습 스크립트 `train_lora.py`를 위에서 아래로 읽는다. 코드를 보기 전에, 이 코드 전체가 기대고 있는 사실 하나를 먼저 정리한다.
+- 학습 스크립트 `train_lora.py` 를 보며, 스크립트 이해에 필요한 배경 지식들을 정리하였다. 
 
-## 먼저: LLM은 다음 토큰 분류기다
-LLM이 하는 일은 하나다. 토큰 열을 받아서 **"다음에 올 토큰"을 어휘 전체 중에서 고른다.** Qwen3.6의 어휘는 248,320개이므로 클래스가 248,320개인 분류 문제다.
+```python
+import argparse
+import json
+import random
+import sys
+import time
+from pathlib import Path
 
-모델에 토큰 L개를 넣으면 **모든 위치에서** 다음 토큰의 점수가 한 번에 나온다.
+import torch
+import torch.nn.functional as F
+
+import config  
+
+
+def pick_device() -> str:
+    return "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+
+
+def load_jsonl(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def encode(tok, messages: list[dict]) -> tuple[list[int], int]:
+    kw = dict(tokenize=True, enable_thinking=False, return_dict=False)
+    full = tok.apply_chat_template(messages, **kw)
+    prompt = tok.apply_chat_template(messages[:2], add_generation_prompt=True, **kw)
+    assert full[: len(prompt)] == prompt, "생성 프롬프트가 전체 시퀀스의 앞부분과 다르다"
+    end = max(i for i, t in enumerate(full) if t == tok.convert_tokens_to_ids("<|im_end|>"))
+    return full[: end + 1], len(prompt)
+
+
+def answer_loss(model, ids: torch.Tensor, p_len: int, y_id: int, y_weight: float, n_pad: int = 0) -> torch.Tensor:
+    """답 토큰(위치 P..L-1)에만 cross-entropy. 토큰 t는 위치 t-1의 logits가 예측하므로 위치 P-1..L-2의 logits만 계산한다.
+    ids 뒤에 pad 토큰 n_pad개가 붙어 있으면(길이 L+n_pad) 그만큼 더 계산해 앞 A개만 쓴다 - 인과 모델이라 뒤의 pad는 앞 위치에 영향을 주지 않는다."""
+    n_answer = ids.shape[1] - n_pad - p_len
+    out = model(input_ids=ids, logits_to_keep=n_answer + 1 + n_pad, use_cache=False)
+    logits = out.logits[0, :n_answer].float()  # 위치 P-1 .. L-2
+    targets = ids[0, p_len : p_len + n_answer]  # 토큰 P .. L-1
+    ce = F.cross_entropy(logits, targets, reduction="none")
+    weight = torch.where(targets == y_id, torch.tensor(y_weight, device=ce.device), torch.tensor(1.0, device=ce.device))
+    return (ce * weight).sum() / weight.sum()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", default=config.BASE_MODEL)
+    ap.add_argument("--data", type=Path, default=config.SFT_DIR, help="train.jsonl이 있는 폴더")
+    ap.add_argument("--out", type=Path, required=True, help="어댑터 저장 폴더")
+    ap.add_argument("--lora-experts", action="store_true", help="expert 3차원 파라미터에도 LoRA(PEFT target_parameters)")
+    ap.add_argument("--y-weight", type=float, default=1.0, help="' Y' 토큰의 loss 가중치(1 = 없음)")
+    ap.add_argument("--lr", type=float, default=config.LEARNING_RATE)
+    ap.add_argument("--accum", type=int, default=config.GRAD_ACCUM)
+    ap.add_argument("--max-steps", type=int, help="optimizer step 수 제한(스모크 테스트)")
+    ap.add_argument("--limit", type=int, help="앞에서부터 이 개수의 예시만")
+    ap.add_argument("--save-every", type=int, default=50, help="optimizer step마다 어댑터 저장")
+    ap.add_argument("--seed", type=int, default=config.SEED)
+    args = ap.parse_args()
+
+    from peft import LoraConfig, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    device = pick_device()
+    tok = AutoTokenizer.from_pretrained(args.model)
+    y_id = tok.encode(" Y", add_special_tokens=False)
+    assert len(y_id) == 1, f"' Y'가 토큰 하나가 아니다: {y_id}"
+    y_id = y_id[0]
+    assert tok.pad_token_id is not None, "pad 토큰이 없다 (PAD_MULTIPLE 패딩에 필요)"
+
+    rows = load_jsonl(args.data / "train.jsonl")[: args.limit]
+    examples = [encode(tok, r["messages"]) for r in rows]
+    lengths = [len(ids) for ids, _ in examples]
+    print(f"예시 {len(examples)}개 | 토큰 중앙값 {sorted(lengths)[len(lengths) // 2]} 최대 {max(lengths)} | device {device}")
+
+    model = AutoModelForCausalLM.from_pretrained(args.model, dtype=torch.bfloat16, device_map=device, experts_implementation=config.EXPERTS_IMPLEMENTATION)
+    model.config.use_cache = False
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    model.enable_input_require_grads()
+    lora = LoraConfig(r=config.LORA_R, lora_alpha=config.LORA_ALPHA, lora_dropout=0.0, task_type="CAUSAL_LM",
+                      target_modules=config.LORA_TARGET_MODULES, target_parameters=config.LORA_TARGET_PARAMETERS if args.lora_experts else None)
+    model = get_peft_model(model, lora)
+    model.print_trainable_parameters()
+
+    params = [p for p in model.parameters() if p.requires_grad]
+    total_steps = min(len(examples) // args.accum, args.max_steps or 10**9)
+    warmup = max(1, int(total_steps * config.WARMUP_RATIO))
+    opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: s / warmup if s < warmup else max(0.0, (total_steps - s) / max(1, total_steps - warmup)))
+    print(f"optimizer step {total_steps}개 (warmup {warmup}), accum {args.accum}, lr {args.lr}, y_weight {args.y_weight}, lora_experts {args.lora_experts}")
+
+    order = list(range(len(examples)))
+    random.Random(args.seed).shuffle(order)
+    model.train()
+    args.out.mkdir(parents=True, exist_ok=True)
+    log = (args.out / "train_log.jsonl").open("a", encoding="utf-8")
+    t0, tokens, losses, opt_step = time.time(), 0, [], 0
+    for i, idx in enumerate(order[: total_steps * args.accum]):
+        ids, p_len = examples[idx]
+        n_pad = (-len(ids)) % config.PAD_MULTIPLE  # 길이를 PAD_MULTIPLE의 배수로 (config 참고: 길이마다 커널을 다시 컴파일하는 비용을 줄인다)
+        tokens += len(ids)
+        ids = torch.tensor(ids + [tok.pad_token_id] * n_pad, device=device)[None]
+        loss = answer_loss(model, ids, p_len, y_id, args.y_weight, n_pad)
+        (loss / args.accum).backward()
+        losses.append(loss.item())
+        if (i + 1) % args.accum == 0:
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
+            opt.step()
+            sched.step()
+            opt.zero_grad(set_to_none=True)
+            opt_step += 1
+            elapsed = time.time() - t0
+            rec = {"step": opt_step, "loss": sum(losses[-args.accum:]) / args.accum, "lr": sched.get_last_lr()[0], "tokens_per_s": tokens / elapsed,
+                   "elapsed_min": elapsed / 60, "max_mem_gb": torch.cuda.max_memory_allocated() / 1e9 if device == "cuda" else None}
+            print(json.dumps(rec, ensure_ascii=False), flush=True)
+            log.write(json.dumps(rec) + "\n")
+            log.flush()
+            if opt_step % args.save_every == 0:
+                model.save_pretrained(args.out)
+    model.save_pretrained(args.out)
+    print(f"저장: {args.out} | 총 {tokens} 토큰, {(time.time() - t0) / 60:.1f}분")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+## LLM은 다음 토큰 분류기
+- LLM은 토큰 열을 받아서 **"다음에 올 토큰"을 어휘 전체 중에서 고른다.**
+  - Qwen3.6의 어휘는 248,320개이므로 클래스가 248,320개인 분류 문제다.
+- LLM 구조는 아래와 같이 간단하게 표현할 수 있다. 
 
 ```
-input_ids  [1, L]            정수 id L개
-   ↓ 모델 본체 (40층)
-hidden     [1, L, 2048]      위치마다 벡터 하나
-   ↓ lm_head
-logits     [1, L, 248320]    위치마다 "다음 토큰" 점수 248,320개
+input_ids  [1, L]                  정수 id L개 (1 = 배치 크기, L = 문장의 토큰 수)
+   |
+   | embedding E [248320, 2048]    id마다 E의 해당 행을 꺼낸다 (곱셈이 아니라 조회)
+   ↓
+embeds     [1, L, 2048]            토큰마다 숫자 2,048개짜리 벡터 하나
+   |
+   | layer 1                       어느 층에서든 위치 n의 벡터는 토큰 0..n만 보고 만들어진다
+   ↓
+hidden 1   [1, L, 2048]            
+   |
+   | layer 2 ~ N                   앞 층의 hidden을 받아 다음 hidden을 만든다
+   ↓
+hidden N   [1, L, 2048]            
+   |
+   | lm_head W [248320, 2048]      어휘 토큰마다 한 행
+   ↓
+logits     [1, L, 248320]          위치 n의 logits = n+1번 토큰 후보별 점수 (248320 = 어휘 크기)
+   |
+   | softmax                       점수를 합이 1인 확률로 바꾼다
+   ↓
+probs      [1, L, 248320]          위치 n의 probs = n+1번 토큰 후보별 확률
 ```
 
-이 점수를 logits라고 한다. 위치 `t-1`의 logits가 토큰 `t`를 예측한다.
+- 위치 `t-1`의 logits가 토큰 `t`를 예측한다.
+- 학습할 때는 토큰을 하나씩 생성하지 않고 **정답 문장을 통째로 넣고 forward를 한 번** 해서, 각 위치의 logits가 그 다음 토큰(정답)을 얼마나 잘 맞혔는지를 모든 위치에서 동시에 잰다. 
+  - teacher forcing
 
-학습할 때는 토큰을 하나씩 생성하지 않는다. **정답 문장을 통째로 넣고 forward를 한 번** 해서, 각 위치의 logits가 그 다음 토큰(정답)을 얼마나 잘 맞혔는지를 모든 위치에서 동시에 잰다. 이 방식을 teacher forcing이라 한다. 
+- 필터 학습(SFT, supervised fine-tuning)은 여기에 조건이 하나 붙는다. 
+- 입력의 앞부분(지시문, 질문, 문서 10개)은 모델이 읽기만 하는 **프롬프트**이고, 뒷부분(`[1] N\n[2] Y ...`)만 모델이 배워야 하는 **답**
+  - 따라서 loss는 답 토큰에만 건다. 
+  - 실제 데이터는 프롬프트가 약 8,300토큰이고 답이 약 52토큰 
+  - 전부에 loss를 걸면 학습의 99%가 "매뉴얼 본문 다음 글자 맞히기"가 된다.
 
-필터 학습(SFT, supervised fine-tuning)은 여기에 조건이 하나 붙는다. 입력의 앞부분(지시문, 질문, 문서 10개)은 모델이 읽기만 하는 **프롬프트**이고, 뒷부분(`[1] N\n[2] Y ...`)만 모델이 배워야 하는 **답**이다. 그래서 loss는 답 토큰에만 건다. 실제 데이터는 프롬프트가 약 8,300토큰이고 답이 약 52토큰이다. 전부에 loss를 걸면 학습의 99%가 "매뉴얼 본문 다음 글자 맞히기"가 된다.
-
-정리하면 학습 코드가 할 일은 이렇다.
+- 정리하면 학습 코드가 할 일은 다음과 같다.
 
 1. 메시지를 토큰으로 바꾸고, 어디서부터가 답인지 경계를 구한다 → `encode()`
 2. 답 토큰 위치에서만 loss를 계산한다 → `answer_loss()`
@@ -182,11 +323,11 @@ logits     [1, L, 248320]    위치마다 "다음 토큰" 점수 248,320개
 
 <br>
 
-## `encode()`: 메시지를 토큰으로, 프롬프트와 답의 경계
+## `encode()`
+- 메시지를 토큰으로 바꾸고, 프롬프트와 답의 경계를 구분짓는다. 
 
 ```python
 def encode(tok, messages: list[dict]) -> tuple[list[int], int]:
-    """(전체 토큰, 프롬프트 길이 P). 전체 = 프롬프트 + 답 + <|im_end|>. 템플릿이 <|im_end|> 뒤에 붙이는 줄바꿈은 잘라 학습하지 않는다."""
     kw = dict(tokenize=True, enable_thinking=False, return_dict=False)
     full = tok.apply_chat_template(messages, **kw)
     prompt = tok.apply_chat_template(messages[:2], add_generation_prompt=True, **kw)
@@ -196,7 +337,9 @@ def encode(tok, messages: list[dict]) -> tuple[list[int], int]:
 ```
 
 ### chat template
-LLM은 system, user, assistant라는 역할을 모른다. 토크나이저에 들어 있는 **chat template**이 메시지 목록을 하나의 긴 텍스트로 펼쳐 준다. Qwen의 템플릿은 역할마다 `<|im_start|>역할\n내용<|im_end|>\n` 모양이다.
+- LLM은 system, user, assistant라는 역할을 모른다. 
+- 토크나이저에 들어 있는 **chat template**이 메시지 목록을 하나의 긴 텍스트로 펼쳐 준다. 
+- Qwen 템플릿은 역할마다 `<|im_start|>역할\n내용<|im_end|>\n` 모양
 
 ```
 <|im_start|>system
@@ -217,9 +360,11 @@ LLM은 system, user, assistant라는 역할을 모른다. 토크나이저에 들
 [10] N<|im_end|>
 ```
 
-`<|im_start|>`와 `<|im_end|>`는 각각 토큰 하나짜리 특수 토큰이다. `<|im_end|>`는 생성 종료(eos) 토큰이기도 해서, 모델이 이것을 내면 생성이 멈춘다.
-
-`enable_thinking=False`는 Qwen3의 thinking(추론) 기능을 끈다는 뜻이다. 끄면 assistant 차례 앞에 빈 `<think>\n\n</think>\n\n` 블록이 들어간다. 중요한 것은 **학습과 서비스의 프롬프트 모양이 같아야 한다**는 점이다. 서비스 필터는 thinking을 끄고 부를 것이므로 학습 데이터도 같은 모양으로 만든다.
+- `<|im_start|>`와 `<|im_end|>`는 하나짜리 특수 토큰 
+  - `<|im_end|>`는 생성 종료(eos) 토큰이기도 해서, 모델이 이것을 내면 생성이 멈춘다.
+- `enable_thinking=False`는 Qwen3의 thinking(추론) 기능을 끈다는 뜻
+  - assistant 차례 앞에 빈 `<think>\n\n</think>\n\n` 블록을 넣는 것과 동일
+  - 서비스 필터는 thinking을 끄고 사용하므로 학습 데이터도 같은 모양으로 만든다.
 
 `return_dict=False`는 토큰 id 리스트를 그대로 받겠다는 뜻이다. transformers 5에서는 `tokenize=True`가 기본으로 dict 모양의 객체를 돌려준다. 이 옵션을 빼먹으면 `len()`이 토큰 수가 아니라 dict의 키 개수인 2를 돌려준다. 실제로 데이터 통계를 낼 때 모든 예시의 토큰 길이가 2로 나와서 알게 됐다.
 
