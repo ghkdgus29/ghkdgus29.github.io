@@ -664,9 +664,10 @@ y = W x + B (A x) × (alpha / r) = (W + (alpha/r) × B A) x
 
 #### 낮은 랭크란
 - 랭크(rank)는 행렬이 출력을 만들 수 있는 **서로 다른 방향의 개수**다.
-  - `B × A`에서 두 행렬이 맞닿는 폭 `r`이 곧 랭크다. `r`이 작을수록 출력이 움직일 수 있는 방향이 적고, 필요한 숫자도 적다.
+  - `B × A`에서 두 행렬이 맞닿는 폭 `r`이 곧 랭크
+  - `r`이 작을수록 출력이 움직일 수 있는 방향이 적고, 필요한 숫자도 적다.
 
-작은 숫자로 보면 `B × A`가 하는 일이 보인다. `r = 1`이고 입력과 출력이 3칸이라고 하자.
+- `r = 1`이고 입력과 출력이 3칸이라고 가정
 
 ```
 A = [1 0 2]      B = [1]      x = [3, 5, 1]
@@ -677,7 +678,9 @@ A = [1 0 2]      B = [1]      x = [3, 5, 1]
 2단계  B × 5 = [5, 10, 15]                  그 숫자를 출력 3칸으로 펼친다
 ```
 
-`A`는 **입력에서 무엇을 볼지**를 정한다. 여기서는 첫 칸과 셋째 칸을 보고 둘째 칸은 무시한다. `B`는 **출력을 어떻게 바꿀지**를 정한다. 입력을 바꿔 보면
+- `A`는 **입력에서 무엇을 볼지**를 결정
+  - 여기서는 첫 칸과 셋째 칸을 보고 둘째 칸은 무시 
+  - `B`는 **출력을 어떻게 바꿀지**를 결정 
 
 | 입력 x | A x | 보정값 |
 |---|---|---|
@@ -685,57 +688,64 @@ A = [1 0 2]      B = [1]      x = [3, 5, 1]
 | `[1, 0, 0]` | 1 | `[1, 2, 3]` |
 | `[0, 9, 0]` | 0 | `[0, 0, 0]` |
 
-보정값은 어떤 입력에서도 `[1, 2, 3]`에 숫자 하나를 곱한 꼴이다. 출력이 움직일 수 있는 방향이 `[1, 2, 3]` 하나뿐이므로 랭크가 1이다. 즉 랭크 1 보정은 "입력에서 성질 하나를 재고, 그 값만큼 출력을 한 방향으로 미는" 규칙 하나다. `r = 16`이면 이런 규칙이 16개다.
+- 보정값은 어떤 입력이든 `[1, 2, 3]`에 숫자 하나를 곱한 꼴
+  - 출력이 움직일 수 있는 방향이 `[1, 2, 3]` 하나뿐이므로 랭크가 1
+  - `r = 16`이면 랭크 16
 
-왜 이 정도로 충분한가에 대한 답은 가설이다. 사전학습된 모델은 이미 언어와 지식을 갖고 있으므로, 새 작업에 맞추는 데 필요한 변화는 소수의 방향을 조정하는 것으로 표현된다는 것이다. LoRA 논문이 이 가설에서 출발했고 작은 r로 전체 파인튜닝에 가까운 결과를 보고했다.
+- 사전학습된 모델은 이미 언어와 지식을 갖고 있으므로, 새 작업에 맞추는 데 필요한 변화는 소수의 방향을 조정하는 것으로 충분
 
 ### `LoraConfig`의 값들
+
+```python
+lora = LoraConfig(r=config.LORA_R, lora_alpha=config.LORA_ALPHA, lora_dropout=0.0, task_type="CAUSAL_LM",
+                  target_modules=config.LORA_TARGET_MODULES, target_parameters=config.LORA_TARGET_PARAMETERS if args.lora_experts else None)
+```
 
 | 인자 | 값 | 뜻 |
 |---|---|---|
 | `r` | 16 | 보정 경로의 폭. 파라미터 수가 r에 비례한다. Y/N 판단은 어려운 작업이 아니라고 보고 고른 보수적인 값 |
-| `lora_alpha` | 32 | 보정값에 곱하는 배율은 `alpha / r` = 2. `alpha = 2r`이 관례다 |
-| `lora_dropout` | 0.0 | LoRA 경로에 넣는 dropout. 1 epoch만 돌아 과적합 여지가 작아 0 |
-| `task_type` | `"CAUSAL_LM"` | 다음 토큰 예측 모델이라는 표시. LoRA 계산은 바꾸지 않고, 모델을 감싸는 클래스와 저장되는 설정만 정한다 |
+| `lora_alpha` | 32 | 보정값에 곱하는 배율은 `alpha / r` = 2. `alpha = 2r`이 관례 |
+| `lora_dropout` | 0.0 | 학습 중 LoRA 경로의 입력 일부를 무작위로 0으로 만드는 과적합 방지 장치. 1 epoch만 돌아 과적합 여지가 작아 0 |
+| `task_type` | `"CAUSAL_LM"` | 다음 토큰 예측 모델이라는 표시 |
 | `target_modules` | 이름 10개 | LoRA를 붙일 선형층의 이름 |
 
-작은 모델로 r을 4, 16, 64로 바꿔 가며 비교해 봤을 때도 이 작업에서는 큰 r이 이득을 주지 않았다. r 64는 오히려 N 쪽으로 더 세게 기울어 recall이 떨어졌다.
 
-### `target_modules`: 어디에 붙이나
-모델 안에는 `y = W x`를 계산하는 선형층(`nn.Linear`)이 수백 개 있고, 각각 이름이 있다. 이름은 폴더 경로처럼 읽는다. 예를 들어 `model.layers.0.self_attn.q_proj`는 0번 층의 attention 안에 있는 `q_proj`다. `target_modules`에 이름의 **마지막 부분**을 쓰면 PEFT가 그 이름으로 끝나는 선형층을 모든 층에서 찾아 LoRA를 붙인다.
+### `target_modules`
+- 모델 안에는 `y = W x`를 계산하는 선형층(`nn.Linear`)이 수백 개 존재하며, 각각 이름이 있다.
+  - e.g. `model.layers.0.self_attn.q_proj`는 0번 층의 attention 안에 있는 `q_proj` 
+  - `target_modules`에 이름의 **마지막 부분**을 쓰면 PEFT가 그 이름으로 끝나는 선형층을 모든 층에서 찾아 LoRA를 붙인다.
 
 ```python
 LORA_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "in_proj_z", "out_proj", "gate_proj", "up_proj", "down_proj"]
 ```
 
-| 이름 | 어디에 있나 | 하는 일 |
-|---|---|---|
-| `q_proj`, `k_proj`, `v_proj`, `o_proj` | attention 층 (10층) | 다른 토큰에서 정보를 가져온다. q와 k는 어디를 볼지, v와 o는 무엇을 가져올지 |
-| `in_proj_qkv`, `in_proj_z`, `out_proj` | Gated DeltaNet 층 (30층) | 같은 역할의 선형 어텐션 버전 |
-| `gate_proj`, `up_proj`, `down_proj` | 모든 층의 공유 expert MLP | 가져온 정보로 토큰의 벡터를 가공한다 |
+| 이름 | 하는 일 |
+|---|---|
+| `q_proj` (query) | 현재 토큰이 "무엇을 찾는가"를 나타내는 벡터를 만든다 |
+| `k_proj` (key) | 각 토큰이 "무엇을 갖고 있는가"를 나타내는 벡터를 만든다 |
+| `v_proj` (value) | 선택된 토큰이 실제로 건네줄 내용을 만든다 |
+| `o_proj` (output) | 모은 내용을 토큰 벡터에 더할 형태로 바꾼다 |
+| `in_proj_qkv`, `in_proj_z`, `out_proj` | 선형 어텐션 층의 선형층. 이름만 다르고, 위의 q, k, v, o처럼 다른 토큰에서 정보를 가져오는 데 쓰인다 |
+| `gate_proj`, `up_proj`, `down_proj` | MLP의 선형층. attention이 가져온 정보로 토큰의 벡터를 가공한다 |
 
-LoRA 원 논문은 q, v에만 붙였지만 요즘은 선형층 전부에 붙이는 쪽이 일반적이라 그렇게 했다.
 
-붙지 않는 것도 있다. **256개 expert**다. expert들의 가중치는 `nn.Linear` 256개로 나뉘어 있지 않고 `(256, ...)` 모양의 3차원 파라미터 하나에 묶여 있다. `target_modules`는 `nn.Linear`만 찾으므로 여기에는 붙지 않는다. PEFT에는 파라미터를 이름으로 직접 지정하는 `target_parameters`가 있어서 `--lora-experts` 옵션으로 넣어 두었다. 쓸지 말지는 스모크 테스트에서 메모리를 보고 정하기로 했다(결과는 트러블슈팅에서).
+- **256개 expert**에는 `target_modules`로 LoRA가 붙지 않는다. 따로 붙이는 옵션(`target_parameters`)은 [스모크 테스트](#스모크-테스트)에서 다룬다.
 
-### `get_peft_model`이 하는 일
-`LoraConfig`는 설정을 담은 객체일 뿐이고, 모델을 실제로 바꾸는 것은 `get_peft_model`이다.
+### `get_peft_model`
+- `LoraConfig`는 설정을 담은 객체
+- 모델을 실제로 바꾸는 것은 `get_peft_model`
 
 1. 모델의 모든 파라미터를 고정한다(`requires_grad=False`).
-2. `target_modules`에 이름이 맞는 선형층을 "원래 `W` + `lora_A` + `lora_B`"를 가진 층으로 바꿔 끼운다.
-3. 새로 생긴 `lora_A`, `lora_B`만 `requires_grad=True`다.
+2. `target_modules`에 이름이 맞는 선형층을, 원래 가중치 `W`와 새 가중치 `lora_A`, `lora_B`를 함께 가진 층으로 바꿔 끼운다.
+3. 새로 생긴 `lora_A`, `lora_B`만 `requires_grad=True`
 
-그래서 그 다음 줄 `params = [p for p in model.parameters() if p.requires_grad]`가 LoRA 파라미터만 골라낸다. 이 리스트를 optimizer에 넘기면 LoRA만 학습된다. `print_trainable_parameters()`의 실제 출력은 다음과 같았다.
+`params = [p for p in model.parameters() if p.requires_grad]`
+- LoRA 파라미터만 골라낸다. 이 리스트를 optimizer에 넘기면 LoRA만 학습된다. 
 
-```
-trainable params: 19,169,280 || all params: 34,679,779,968 || trainable%: 0.0553
-```
 
-346억 개 중 1,917만 개, 0.055%만 학습한다.
+## 메모리를 줄이는 방법 정리 
 
-메모리를 줄이는 장치가 세 가지 나왔는데, 각각 줄이는 대상이 다르다.
-
-| 장치 | 줄이는 것 |
+| 방법 | 줄이는 것 |
 |---|---|
 | `logits_to_keep` | logits (13.5GB → 수십 MB) |
 | gradient checkpointing | 층마다 저장하는 활성값 |
@@ -954,7 +964,11 @@ PATH=/usr/local/cuda/bin:$PATH CUDA_HOME=/usr/local/cuda MAX_JOBS=32 pip install
 | 속도 | 로그의 `tokens_per_s` → 본 학습 시간과 비용 |
 | 학습 전 모델이 출력 형식을 지키는가 | 평가 결과의 생성 텍스트가 10줄인지 |
 
-여기서 `--lora-experts`(256개 expert에도 LoRA를 붙이는 옵션)를 쓸지도 정했다.
+여기서 256개 expert에도 LoRA를 붙일지 정했다.
+
+- expert들의 가중치는 `nn.Linear` 256개로 나뉘어 있지 않고 `(256, ...)` 모양의 3차원 파라미터 하나에 묶여 있다.
+  - `target_modules`는 `nn.Linear`만 찾으므로 여기에는 붙지 않는다.
+- PEFT에는 파라미터를 이름으로 직접 지정하는 `target_parameters`가 있어서 `--lora-experts` 옵션으로 넣어 두었다.
 
 | | 기본 LoRA | `--lora-experts` |
 |---|---|---|
