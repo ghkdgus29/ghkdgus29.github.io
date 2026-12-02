@@ -763,33 +763,45 @@ sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: s / warmup if s < warmu
 ```
 
 ### optimizer
-optimizer는 기울기로 파라미터를 고치는 규칙이다. 가장 단순한 규칙(SGD)은 `w ← w − lr × 기울기`다. `lr`(learning rate, 학습률)은 한 번에 움직이는 보폭이다.
+```python
+opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
+```
 
-**AdamW**는 파라미터마다 최근 기울기의 평균(방향)과 제곱 평균(크기)을 기억해서, 기울기의 크기와 상관없이 비슷한 보폭으로 움직이게 한다. 갱신 식은 `w ← w − lr × (기울기의 평균) / √(기울기 제곱의 평균)`이다. 신경망은 파라미터마다 기울기 크기가 천차만별이라 이 방식이 표준이다. 이름 끝의 W는 weight decay(가중치를 조금씩 0으로 당기는 규제)인데 `weight_decay=0.0`으로 꺼 두었으므로 사실상 Adam이다. `lr`은 1e-4로, LoRA에서 흔히 쓰는 값이다.
+- optimizer는 기울기로 파라미터를 고치는 규칙이다. 
+- 가장 단순한 규칙인 SGD은 `w ← w − lr × 기울기`
+  - `lr`(learning rate, 학습률)은 한 번에 움직이는 보폭이다.
+
+- **AdamW**는 파라미터마다 최근 기울기의 평균(방향)과 제곱 평균(크기)을 기억해서, 기울기의 크기와 상관없이 비슷한 보폭으로 이동
+  - 갱신 식은 `w ← w − lr × (기울기의 평균) / √(기울기 제곱의 평균)`
+  - - 이름 끝의 W는 weight decay(매 step 가중치를 조금씩 줄여 과적합을 막는 장치)
+    - `weight_decay=0.0`으로 꺼 두었으므로 사실상 Adam이다. 
 
 ### step 수
-`total_steps = 2950 // 8 = 368`. 예시 8개(`accum`)마다 파라미터를 한 번 고치므로 1 epoch가 368 step이다. 나누어떨어지지 않는 예시 6개는 쓰지 않는다. `--max-steps`는 스모크 테스트용 제한이다.
+```python
+total_steps = min(len(examples) // args.accum, args.max_steps or 10**9)
+```
+
+- args.accum = 8
+- `total_steps = 2950 // 8 = 368`. 
+- 예시 8개(`accum`)마다 lora 파라미터를 한 번 고친다
+- 1 epoch가 368 step
+  - 나누어떨어지지 않는 예시 6개는 쓰지 않는다. 
 
 ### warmup과 선형 감소
-학습률은 처음부터 끝까지 같은 값을 쓰지 않는다.
-
-- **warmup**: 시작 직후에는 Adam이 기억하는 "최근 기울기 평균"이 아직 엉성해서 큰 보폭이 위험하다. 처음 몇 step은 lr을 0에서 서서히 올린다. `368 × 0.03`을 내림한 11 step이 warmup이다.
-- **선형 감소**: 그 뒤로는 lr을 직선으로 줄여 마지막에 0이 되게 한다. 끝으로 갈수록 미세하게 조정한다.
-
-`LambdaLR`은 step 번호 `s`를 받아 "기본 lr에 곱할 배수"를 돌려주는 함수로 스케줄을 만든다. 코드의 람다가 그것이다.
-
-```
-s < 11   →  s / 11                  0 → 1로 올라간다
-s ≥ 11   →  (368 − s) / (368 − 11)   1 → 0으로 내려간다
+```python
+sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: s / warmup if s < warmup else max(0.0, (total_steps - s) / max(1, total_steps - warmup)))
 ```
 
-실제 학습 로그의 lr도 이 모양이다.
+- 학습률은 처음부터 끝까지 같은 값을 쓰지 않는다.
+- **warmup**
+  - 시작 직후에는 Adam이 기억하는 "최근 기울기 평균"이 아직 엉성해서 큰 보폭이 위험
+  - 처음 몇 step은 lr을 0에서 서서히 올린다. 
+- **선형 감소**
+  - 그 뒤로는 lr을 직선으로 줄여 마지막에 0이 되게 한다. 
+  - 끝으로 갈수록 미세하게 조정한다.
 
-| step | 1 | 2 | 5 | 11 | 12 | 200 | 368 |
-|---|---|---|---|---|---|---|---|
-| lr (로그) | 9.1e-6 | 1.8e-5 | 4.5e-5 | 1.0e-4 | 9.97e-5 | 4.7e-5 | 0 |
+- `LambdaLR`은 step 번호 `s`를 받아 "기본 lr에 곱할 배수"를 돌려주는 함수로 스케줄을 만든다. 
 
-한 가지 짚어 둘 점이 있다. 로그의 lr은 그 step을 밟은 **뒤에** 스케줄을 한 칸 넘긴 값이다. 람다는 `s = 0`에서 0을 돌려주므로 맨 첫 step은 lr 0으로 밟힌다. 즉 첫 8개 예시는 파라미터를 바꾸지 못한다. 368 step 중 하나라 결과에 영향은 없지만, 코드를 그대로 읽으면 나오는 사실이다.
 
 <br>
 
@@ -820,23 +832,51 @@ for i, idx in enumerate(order[: total_steps * args.accum]):
 model.save_pretrained(args.out)
 ```
 
-### 순서 섞기
-`order`는 예시 번호를 섞은 것이다. 데이터 파일에는 같은 섹션에서 나온 질문들이 붙어 있어서, 순서대로 넣으면 비슷한 예시가 몰린다. seed를 고정해 매번 같은 순서로 섞는다.
-
-`model.train()`은 모델을 학습 모드로 바꾼다. dropout처럼 학습 때와 추론 때 다르게 동작하는 부품을 위한 것이다. 여기서는 dropout이 0이라 실질적인 차이는 없지만 관례로 둔다.
-
 ### 예시 하나씩 forward
-`torch.tensor(...)[None]`의 `[None]`은 맨 앞에 차원을 하나 추가해 `[L]`을 `[1, L]`로 만든다. 모델은 `[배치, 길이]` 모양을 받는데, 여기서는 배치가 항상 1이다.
+```python
+for i, idx in enumerate(order[: total_steps * args.accum]):
+    ids, p_len = examples[idx]
+    n_pad = (-len(ids)) % config.PAD_MULTIPLE
+    tokens += len(ids)
+    ids = torch.tensor(ids + [tok.pad_token_id] * n_pad, device=device)[None]
+```
+- ids 
+  - 예시 하나를 토큰 id로 바꾼 정수 리스트 
+  - 프롬프트와 정답, eos가 한 줄로 이어짐
+- p_len
+  - 프롬프트 부분의 토큰 수 
+  - 어디부터가 정답인지 구분하기 위함
+- n_pad
+  - 길이를 128의 배수로 맞추려고 뒤에 붙이는 pad 토큰의 개수 (`config.PAD_MULTIPLE = 128`)
+  - `(-len(ids)) % 128`은 다음 128의 배수까지 모자란 개수를 구하는 식
+    - 길이 8,308 → 12 (pad 12개를 붙여 8,320), 이미 배수면 0
+  - 길이의 가짓수를 줄여 학습 속도를 올리기 위한 것 ([원인 3](#원인-3-처음-보는-길이마다-커널을-다시-컴파일했다)에서 설명)
+- `torch.tensor(...)[None]`의 `[None]`은 맨 앞에 차원을 하나 추가해 `[L]`을 `[1, L]`로 만든다. 
+  - 모델은 `[배치, 길이]` 모양을 받는데, 여기서는 배치가 항상 1
 
-보통은 예시 여러 개를 배치로 묶어 한 번에 forward한다. 그렇게 하지 않은 이유는 두 가지다.
-
-- **메모리**: 예시 하나가 8k~14k 토큰이라 하나만으로도 GPU가 거의 찬다.
-- **패딩 낭비**: 길이가 다른 예시를 묶으려면 짧은 쪽을 긴 쪽에 맞춰 빈 토큰으로 채워야 한다. 8k짜리와 14k짜리를 묶으면 6k 토큰의 계산이 버려진다.
+- 예시 여러 개를 배치로 묶어 한 번에 forward 하지 않은 이유는 메모리 때문 
+  - 예시 하나가 8k~14k 토큰이라 하나만으로도 GPU가 거의 찬다.
 
 ### gradient accumulation
-그런데 예시 하나의 기울기는 "그 예시 하나가 원하는 방향"일 뿐이다. 예시마다 방향이 달라서, 하나씩 보고 파라미터를 고치면 매번 다른 예시에 끌려 다닌다. 여러 예시의 기울기를 평균 내면 예시마다의 특이한 부분은 상쇄되고 공통된 방향이 남는다. 배치를 쓰는 이유가 이것이다.
+```python
+for i, idx in enumerate(order[: total_steps * args.accum]):
+    # ...
+    loss = answer_loss(model, ids, p_len, y_id, args.y_weight, n_pad)
+    (loss / args.accum).backward()
+    losses.append(loss.item())
+    if (i + 1) % args.accum == 0:
+        # ...
+        opt.step()
+        sched.step()
+        opt.zero_grad(set_to_none=True)
+        opt_step += 1
+        # (로그 기록과 어댑터 저장)
+```
 
-배치를 한 번에 forward할 수 없으니 **시간으로 나눠서 같은 평균을 만든다.** PyTorch의 `backward()`는 기울기를 덮어쓰지 않고 **더한다**. 이 성질을 이용한다.
+- 여러 예시의 기울기를 평균 내면 예시마다의 특이한 부분은 상쇄되고 공통된 방향이 남는다.
+  - 배치를 쓰는 이유 (안정성)
+- PyTorch의 `backward()`는 기울기를 덮어쓰지 않고 더한다.
+  - 이 성질을 이용해 배치의 기울기 평균을 구할 수 있다.
 
 ```
 예시 1 forward → (loss₁ / 8).backward()     기울기 = g₁/8
@@ -847,17 +887,27 @@ opt.step()                                   평균 기울기로 파라미터를
 opt.zero_grad()                              쌓인 기울기를 비운다
 ```
 
-`loss / args.accum`으로 미리 나누는 이유는 더한 결과가 합이 아니라 **평균**이 되게 하려는 것이다. 나누지 않으면 기울기가 8배 커져서 lr을 8배 키운 것과 같아진다. 이렇게 하면 기울기 기준으로는 배치 8과 같은 값이 나오고, 메모리에는 예시 하나 분량의 중간값만 올라간다.
-
-`if (i + 1) % args.accum == 0` 안이 8개마다 한 번 실행되는 부분이다.
-
-### gradient clipping
-`clip_grad_norm_(params, 1.0)`은 모든 LoRA 파라미터의 기울기를 하나의 긴 벡터로 보고, 그 길이(norm)가 1.0을 넘으면 **방향은 그대로 두고 길이만 1.0으로** 줄인다. 어쩌다 나오는 거대한 기울기 한 방이 학습을 망치는 것을 막는 안전장치다. Adam은 기울기 크기를 어차피 정규화하므로 평소에는 거의 영향이 없고, 이상한 예시에 대한 보험에 가깝다.
-
-### step
 - `opt.step()`: 쌓인 기울기로 LoRA 파라미터를 고친다.
 - `sched.step()`: 학습률 스케줄을 한 칸 넘긴다.
-- `opt.zero_grad(set_to_none=True)`: 기울기를 비운다. 비우지 않으면 다음 8개의 기울기가 이전 것 위에 계속 더해진다. `set_to_none=True`는 0으로 채우는 대신 아예 없애서 메모리를 조금 아낀다.
+- `opt.zero_grad(set_to_none=True)`: 기울기를 비운다. 
+  - 비우지 않으면 다음 8개의 기울기가 이전 것 위에 계속 더해진다. 
+  - `set_to_none=True`는 0으로 채우는 대신 아예 없애서 메모리를 조금 아낀다.
+
+### gradient clipping
+```python
+for i, idx in enumerate(order[: total_steps * args.accum]):
+    # ... 
+    if (i + 1) % args.accum == 0:
+        torch.nn.utils.clip_grad_norm_(params, 1.0)
+        opt.step()
+        sched.step()
+        opt.zero_grad(set_to_none=True)
+        opt_step += 1
+        # (로그 기록과 어댑터 저장)
+```
+- `clip_grad_norm_(params, 1.0)`은 모든 LoRA 파라미터의 기울기를 하나의 긴 벡터로 보고, 그 길이(norm)가 1.0을 넘으면 **방향은 그대로 두고 길이만 1.0으로** 줄인다.
+  - 어쩌다 나오는 거대한 기울기 한 방이 학습을 망치는 것을 막는 안전장치
+
 
 ### 로그와 저장
 ```python
@@ -871,20 +921,24 @@ if opt_step % args.save_every == 0:
     model.save_pretrained(args.out)
 ```
 
-step마다 한 줄씩 남긴다. 각 값을 무엇에 쓰는지가 중요하다.
+- step마다 한 줄씩 남긴다. 
 
 | 값 | 무엇을 보나 |
 |---|---|
-| `loss` | 최근 8개 예시의 평균. 오르거나 `nan`이 되면 lr이 큰 것이다 |
+| `loss` | 최근 8개 예시의 평균 |
 | `lr` | 스케줄이 의도대로 움직이는지 |
-| `tokens_per_s` | 처리 속도. 전체 토큰 수(24.7M)를 이 값으로 나누면 남은 시간과 비용이 나온다 |
-| `max_mem_gb` | GPU 메모리 최대 사용량. 96GB에 얼마나 가까운지 |
+| `tokens_per_s` | 처리 속도 |
+| `max_mem_gb` | GPU 메모리 최대 사용량 |
 
-`loss`를 최근 8개의 평균으로 찍는 이유는, 마지막 예시 하나의 loss만 찍으면 예시에 따라 값이 크게 튀기 때문이다.
+- `model.save_pretrained()`
+  - PEFT 모델에서는 **어댑터만** 저장
+    - `A`, `B` 값이 든 `adapter_model.safetensors`
+    - 설정이 든 `adapter_config.json` 
+    - 원래 가중치 72GB는 저장 x 
 
-`model.save_pretrained()`는 PEFT 모델에서는 **어댑터만** 저장한다. `A`, `B` 값이 든 `adapter_model.safetensors`와 설정이 든 `adapter_config.json`이 생긴다. 원래 가중치 72GB는 저장하지 않는다. 이번 학습의 어댑터는 76MB였다. 50 step마다 저장해서 중간에 끊겨도 결과가 남게 했다.
 
-여기까지가 학습 코드 전체다. 줄여 말하면 "예시를 토큰으로 바꾸고, 답 위치의 cross-entropy를 구하고, 8개씩 모아 LoRA 파라미터를 고치는" 루프다.
+- 여기까지가 학습 코드 전체다. 
+- 줄여 말하면 "예시를 토큰으로 바꾸고, 답 위치의 cross-entropy를 구하고, 8개씩 모아 LoRA 파라미터를 고치는" 루프다.
 
 <br>
 
