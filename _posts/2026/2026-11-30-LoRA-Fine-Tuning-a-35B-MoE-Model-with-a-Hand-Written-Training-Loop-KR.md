@@ -729,7 +729,7 @@ LORA_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "i
 | `gate_proj`, `up_proj`, `down_proj` | MLP의 선형층. attention이 가져온 정보로 토큰의 벡터를 가공한다 |
 
 
-- **256개 expert**에는 `target_modules`로 LoRA가 붙지 않는다. 따로 붙이는 옵션(`target_parameters`)은 [스모크 테스트](#스모크-테스트)에서 다룬다.
+- **256개 expert**에는 `target_modules`로 LoRA가 붙지 않는다. 따로 붙이는 옵션(`target_parameters`)도 있지만 본 학습에서는 메모리 초과 위험이 있어 쓰지 않았다. 
 
 ### `get_peft_model`
 - `LoraConfig`는 설정을 담은 객체
@@ -942,31 +942,24 @@ if opt_step % args.save_every == 0:
 
 <br>
 
-# 학습 시 트러블슈팅
-## 맥에서 먼저 돌려 보기
-GPU를 빌리기 전에 같은 스크립트를 맥에서 Qwen3-0.6B로 돌렸다. 예시 4개로 2 step을 학습하고, 어댑터를 저장하고, 평가까지 한 번에 도는지 확인하는 용도다. 맥에서는 초당 9토큰이라 이것만 65분이 걸렸지만, 여기서 잡은 문제들은 GPU 위에서 잡았다면 전부 요금이 됐을 것들이다.
-
-- 앞에서 말한 `return_dict=False` 누락(토큰 길이가 전부 2로 나오는 버그)
-- 평가의 최대 생성 길이: 학습 전 모델은 `[1] Y  \n`처럼 줄마다 공백 토큰을 더 써서, 최대 64토큰으로는 10줄이 다 나오기 전에 잘렸다. 128로 올렸다.
-
-<br>
+# 학습 및 트러블슈팅
 
 ## RunPod 설정
-GPU는 RunPod에서 시간 단위로 빌렸다. pod 하나에서 스모크 테스트, 학습, 평가를 이어서 하고 끝나면 삭제하는 방식이다.
+- GPU는 RunPod에서 시간 단위로 빌렸다. 
+- pod 하나에서 스모크 테스트, 학습, 평가를 이어서 하고 끝나면 삭제
 
 ### pod 설정
 
-| 설정 | 값 | 이유 |
+| 설정 | 값 | 특이사항 |
 |---|---|---|
-| GPU | RTX PRO 6000 (96GB) × 1 | bf16 가중치 72GB + 학습 메모리가 한 장에 들어가야 한다 |
-| 과금 | On-Demand | Spot은 중간에 회수될 수 있다. 몇 시간짜리 학습이 끊기면 안 된다 |
-| 템플릿 | RunPod 공식 PyTorch 이미지 중 CUDA 12.8 이상 | RTX PRO 6000은 Blackwell 세대라 CUDA 12.8 미만 이미지에서는 PyTorch가 GPU를 잡지 못한다 |
-| Container Disk | 150GB | 모델 가중치가 67GB다. 기본값 20GB로는 받을 수 없다 |
+| GPU | RTX PRO 6000 (96GB) × 1 | bf16 가중치 72GB |
+| 과금 | On-Demand | |
+| 템플릿 | PyTorch 이미지 중 CUDA 12.8 이상 | |
+| Container Disk | 150GB | 모델 가중치가 67GB |
 | Volume Disk | 30GB | 데이터, 스크립트, 어댑터, 평가 결과를 두는 작업 폴더(`/workspace`) |
-| Network Volume | 안 씀 | 가중치는 매번 새로 받는다. 볼륨 월 요금을 피한다 |
-| 포트 | 22 (SSH) | 다른 포트는 필요 없다 |
+| Network Volume | x | 가중치는 매번 새로 받는다 |
+| 포트 | 22 (SSH) | |
 
-계획은 더 싼 Community Cloud($1.69/시간)였는데, 당일에는 해당 GPU가 없어서 Secure Cloud($2.49/시간)로 만들었다. 디스크와 포트 같은 값은 Deploy 화면의 템플릿 옆 Set overrides에서 고친다.
 
 ### 접속하고 처음 확인할 것
 
@@ -976,148 +969,110 @@ python -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda
 df -h / /workspace
 ```
 
-`torch.cuda.is_available()`이 `False`면 템플릿의 CUDA 버전이 GPU와 맞지 않는 것이다. 이 경우 고치려 하지 말고 pod를 지우고 다시 만드는 편이 빠르다.
+- `torch.cuda.is_available()`이 `False`면 템플릿에 깔린 PyTorch의 CUDA 버전이 GPU와 맞지 않는 것
+- 이 경우 고치기 보단, 다른 템플릿으로 pod를 다시 만드는 편이 빠르다.
 
-### 설치
 
-```bash
-export PIP_BREAK_SYSTEM_PACKAGES=1
-
-# 가중치를 먼저 백그라운드로 받기 시작한다 (67GB)
-pip install -U "huggingface_hub[cli]"
-nohup hf download Qwen/Qwen3.6-35B-A3B > /workspace/download.log 2>&1 &
-
-# 템플릿에 깔린 torch는 그대로 두고 그 위에 설치한다
-pip install -U transformers accelerate peft
-pip install "flash-linear-attention==0.3.2"
-PATH=/usr/local/cuda/bin:$PATH CUDA_HOME=/usr/local/cuda MAX_JOBS=32 pip install --no-build-isolation causal-conv1d
-```
-
-데이터와 스크립트는 맥에서 `scp`로 올렸다. 학습 데이터에는 매뉴얼 본문이 들어 있어서 Hugging Face Hub 같은 외부 저장소에는 올리지 않았고, 작업이 끝나면 pod를 삭제해 데이터까지 지웠다.
-
-### 설정에서 걸렸던 것들
-
-**SSH 공개키는 pod를 만들기 전에 등록해야 한다.** RunPod는 pod가 시작될 때 계정에 등록된 공개키를 넣어 준다. pod를 만든 뒤에 키를 등록하면 직접 접속이 안 된다. 나는 늦게 등록해서, RunPod의 프록시 SSH로 들어가 `~/.ssh/authorized_keys`에 공개키를 직접 한 줄 추가해 해결했다.
-
-**`pip install`이 거부된다(PEP 668).** 요즘 리눅스 배포판은 시스템 Python에 `pip`로 패키지를 까는 것을 막는다. OS 패키지 관리자(apt)가 관리하는 Python 환경을 `pip`가 덮어써서 망가뜨리는 일을 막기 위한 규칙이고, `externally-managed-environment` 에러로 나타난다. 보통은 가상환경을 만들라는 뜻이지만, 이 템플릿은 torch가 시스템 Python에 깔려 있어서 같은 환경에 설치해야 한다. 어차피 쓰고 버릴 컨테이너이므로 `PIP_BREAK_SYSTEM_PACKAGES=1`로 규칙을 풀었다.
-
-**Stop이 아니라 Terminate.** 작업이 끝나면 어댑터, 로그, 평가 결과를 맥으로 가져온 뒤 pod를 Terminate한다. Stop은 볼륨 요금이 계속 나간다.
-
-**과금은 pod가 떠 있는 시간 전체다.** 가중치를 받는 동안에도, 설치하는 동안에도 요금이 나간다. 그래서 가중치 다운로드를 백그라운드로 먼저 걸어 두고 그 사이에 설치한다.
-
-<br>
-
-## 스모크 테스트
-본 학습 전에 3 step짜리 학습과 20문항 평가를 먼저 돌렸다. 본 학습은 몇 시간짜리라, 도중에 죽을 수 있는 이유를 몇 분 안에 미리 확인해 두려는 것이다.
-
-| 확인할 것 | 어떻게 |
-|---|---|
-| bf16 가중치가 GPU 한 장에 올라가는가 | 모델 로드가 끝나는지 |
-| LoRA가 어디에 붙는가 | `print_trainable_parameters` 출력 |
-| 가장 긴 예시가 메모리에 들어가는가 | 로그의 `max_mem_gb` |
-| 속도 | 로그의 `tokens_per_s` → 본 학습 시간과 비용 |
-| 학습 전 모델이 출력 형식을 지키는가 | 평가 결과의 생성 텍스트가 10줄인지 |
-
-여기서 256개 expert에도 LoRA를 붙일지 정했다.
-
-- expert들의 가중치는 `nn.Linear` 256개로 나뉘어 있지 않고 `(256, ...)` 모양의 3차원 파라미터 하나에 묶여 있다.
-  - `target_modules`는 `nn.Linear`만 찾으므로 여기에는 붙지 않는다.
-- PEFT에는 파라미터를 이름으로 직접 지정하는 `target_parameters`가 있어서 `--lora-experts` 옵션으로 넣어 두었다.
-
-| | 기본 LoRA | `--lora-experts` |
-|---|---|---|
-| 학습 파라미터 | 19.2M (0.055%) | 942M (2.6%) |
-| 최대 메모리 | 78.2GB | 94.6GB |
-| 어댑터 크기 | 76MB | 3.6GB |
-
-expert에도 붙이면 메모리가 96GB 한계 직전까지 간다. 긴 예시에서 메모리 초과로 죽을 위험이 있고, 파라미터가 50배 늘어나는데 Y/N을 고르는 작업에서 그만한 이득이 있다는 근거가 없다. 쓰지 않기로 했다.
-
-메모리와 형식은 문제가 없었다. 문제는 속도였다.
-
-<br>
-
-## 학습이 너무 느리다: 370토큰/초
-첫 스모크 테스트의 속도는 **370토큰/초**였다. 학습 데이터가 2,470만 토큰이므로 1 epoch에 18.5시간, 약 $46이다. 예산은 $10~20이었다.
-
-로그에 보이는 것은 숫자 하나뿐이라 어디가 느린지는 알 수 없다. 세 가지 방법으로 원인을 찾았다.
-
+## 학습이 너무 느린 문제 
+- 학습 속도는 **370토큰/초**
+- 학습 데이터가 2,470만 토큰이므로 1 epoch에 18.5시간
+<!-- 
 1. **경고 로그를 읽는다.**
 2. **프로파일러로 CPU 시간과 GPU 시간을 따로 잰다.**
-3. **통제 실험을 한다.** 한 번에 한 가지만 바꿔서 잰다.
+3. **통제 실험을 한다.** 한 번에 한 가지만 바꿔서 잰다. -->
 
-원인은 세 가지가 겹쳐 있었다.
 
 ### 원인 1. 최적화 커널이 조용히 꺼져 있었다
-먼저 용어부터. GPU에서 실행되는 함수 하나를 **커널**이라고 부른다. 같은 계산이라도 커널을 어떻게 짰느냐에 따라 속도가 몇 배씩 차이 난다.
+- GPU에서 실행되는 함수 하나 **커널** 
+  - 같은 계산이라도 커널을 어떻게 짰느냐에 따라 속도가 몇 배씩 차이 난다.
 
-Qwen3.6의 40층 중 30층인 Gated DeltaNet 층에는 핵심 연산이 하나 있고, transformers에는 이 연산의 구현이 두 가지 들어 있다.
-
-- **참조 구현**: 순수 PyTorch 연산을 조합해 쓴 것. 느리지만 어디서든 돈다.
-- **최적화 커널**: `flash-linear-attention`(fla) 패키지가 제공하는 GPU 전용 구현.
-
-transformers는 fla가 import되면 최적화 커널을 쓰고, 안 되면 참조 구현으로 돌면서 경고를 한 줄 찍는다. 학습 로그에 그 경고가 있었다.
+- Qwen3.6의 40층 중 30층(Gated DeltaNet)의 핵심 연산에는 구현이 두 가지 있다.
+  - **참조 구현**: 순수 PyTorch로 쓴 것. 느리지만 어디서든 돈다.
+  - **최적화 커널**: `flash-linear-attention`(fla) 패키지가 제공하는 빠른 GPU 전용 구현
+- transformers는 최적화 커널을 불러오지 못하면 에러 없이 참조 구현으로 돌고, 경고만 한 줄 찍는다. 
+- 학습 로그에 해당 경고가 있었다.
 
 ```
 `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation
 ```
 
-이상한 점은 `import fla`는 잘 된다는 것이었다. 원인은 버전이었다. `pip install flash-linear-attention`은 최신 버전(0.6.0)을 설치하는데, 이 버전은 triton의 새 기능을 쓴다. 템플릿의 torch 2.8.0에 묶여 있는 triton은 3.4.0이라 그 기능이 없다. 그래서 패키지 최상위(`import fla`)는 불러와지지만 실제 커널을 가져오는 줄에서 ImportError가 난다. transformers는 이 실패를 "fla가 없다"로 처리하고 조용히 느린 길로 간다.
+- 원인은 버전 불일치
+  - `pip install`이 받은 fla 최신 버전(0.6.0)이 템플릿에 깔린 torch 2.8.0과 맞지 않았다.
 
-여기서 triton은 GPU 커널을 파이썬 문법으로 작성하게 해 주는 언어이자 컴파일러다. torch가 의존성으로 함께 설치하므로 버전이 torch에 묶여 있다.
+**해결**: fla를 0.3.2로 내리고 속도가 370 → **797토큰/초**가 됐다.
 
-같은 층에 쓰이는 `causal-conv1d` 패키지는 다른 이유로 설치되지 않았다. 소스를 직접 빌드해야 하는데 CUDA 컴파일러(nvcc)가 `/usr/local/cuda/bin`에 있고 PATH에는 없어서 빌드가 실패했다.
-
-**해결**: fla를 triton 3.4와 맞는 0.3.2로 내리고, causal-conv1d는 nvcc 경로를 PATH에 넣어 빌드했다(위 설치 명령이 그 결과다). 예시 하나를 반복해서 잰 속도가 370에서 797토큰/초가 됐다.
-
-여기서 얻은 교훈은 **"설치됨"과 "쓰임"은 다르다**는 것이다. import가 되는지가 아니라 실행 로그에 fallback 경고가 없는지를 봐야 한다.
 
 ### 원인 2. MoE expert 계산이 CPU 병목이었다
-797토큰/초도 여전히 느렸다. 이번에는 `torch.profiler`로 예시 하나(8,128토큰)의 forward와 backward를 쟀다. 뼈대는 이런 식이다.
+- 예시 하나(8,128토큰)를 처리하는 시간을 두 가지 방법으로 쟀다.
+  - **벽시계**: 전체 경과 시간
+  - **`torch.profiler`**: PyTorch 내장 프로파일러. 연산별로 CPU 시간과 GPU 시간을 따로 기록한다.
 
 ```python
-from torch.profiler import ProfilerActivity, profile
-
-with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
-    loss = answer_loss(model, ids, p_len, y_id, 1.0)
+def step():
+    loss = train_lora.answer_loss(model, t, p_len, y_id, 1.0)
     loss.backward()
-print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=15))
+    model.zero_grad(set_to_none=True)
+
+# 1) 워밍업 2번: 첫 실행의 컴파일 시간이 섞이지 않게 버린다
+for i in range(2):
+    step()
+
+# 2) 한 step 전체 시간: 벽시계로 잰다
+torch.cuda.synchronize(); t0 = time.time()
+step()
+torch.cuda.synchronize(); dt = time.time() - t0        # → 10.2초
+
+# 3) CPU 시간과 GPU 시간: 프로파일러로 잰다
+from torch.profiler import profile, ProfilerActivity
+with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
+    step(); torch.cuda.synchronize()
+print(prof.key_averages().table(sort_by="self_cuda_time_total", row_limit=18))   # GPU 시간순
+print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=18))    # CPU 시간순
 ```
 
-결과가 원인을 바로 보여 줬다.
+- **`torch.cuda.synchronize()`**: GPU가 받은 일을 다 끝낼 때까지 기다린다.
+- **프로파일러**: `with` 블록 안에서 실행된 연산을 전부 기록한다. 연산마다 CPU 시간, GPU 시간, 호출 횟수가 한 줄로 나오는 표를 정렬만 바꿔 두 번 찍는다.
+  - **GPU 시간순**: GPU가 어떤 연산에 시간을 가장 많이 쓰는지 본다.
+  - **CPU 시간순**: CPU가 어떤 연산에 시간을 가장 많이 쓰는지 본다.
+
+- 결과
 
 | | 시간 |
 |---|---|
-| 한 step 전체 | 10.2초 |
-| GPU가 실제로 계산한 시간 | 3.3초 |
-| CPU 시간 | 14.9초 |
+| `step()` 한 번 (벽시계) | 10.2초 |
+| 그중 GPU가 실제로 계산한 시간 (프로파일러의 GPU 시간 합계) | 3.3초 |
 
-10.2초 중 GPU가 일한 시간은 3.3초뿐이다. 나머지 시간에 GPU는 놀고 있었다. (CPU 시간은 프로파일러가 연산별로 합산한 값이라 전체 경과 시간보다 크게 나왔다.) **GPU가 느린 것이 아니라 CPU가 GPU에 일을 주는 속도가 느린 것**이다.
+- 10.2초 중 GPU가 일한 시간은 3.3초
+  - 나머지 시간에 GPU는 idle 
+  - **GPU가 느린 것이 아니라 CPU가 GPU에 일을 주는 속도가 느린 것**
 
-왜 이런 일이 생기는지는 GPU 연산이 실행되는 방식을 보면 이해된다. PyTorch에서 `a @ b` 같은 연산을 하나 쓰면, 파이썬(CPU)이 그 연산을 준비해서 GPU에 "이 커널을 실행하라"고 던진다. 커널 하나가 큰 일을 하면 준비 비용은 무시할 만하다. 그런데 아주 작은 커널을 수만 번 던지면, 커널을 준비해서 던지는 CPU 쪽 비용이 전체 시간을 지배하고 GPU는 다음 일을 기다리게 된다.
+- PyTorch에서 `a @ b` 같은 연산을 하나 쓰면, 파이썬(CPU)이 그 연산을 준비해서 GPU에 "이 커널을 실행하라"고 던진다. 
+- 커널 하나가 큰 일을 하면 준비 비용은 무시할 만하다. 
+- 하지만 아주 작은 커널을 수만 번 던지면, 커널을 준비해서 던지는 CPU 쪽 비용이 전체 시간을 지배
+  - GPU는 idle 상태로 다음 일을 기다리게 된다.
 
-프로파일 상위 항목은 작은 행렬곱(`aten::mm`), `aten::nonzero`, `aten::index`, `aten::index_add_`였다. 전부 MoE expert 계산의 부품이다. transformers의 기본 expert 구현(`eager`)은 개념적으로 이렇게 돈다.
+- 작은 일을 수만 번 던지는 곳은 **MoE expert 계산** 
+  - 프로파일러 표를 CPU 시간순으로 보면 상위 항목이 전부 expert 계산에 쓰이는 작은 연산
+- transformers의 기본 expert 구현(`eager`)은 expert 256개를 파이썬 `for` 루프로 하나씩 돈다.
+  - expert마다 자기에게 배정된 토큰을 골라내고, 그 토큰들만 작은 행렬곱으로 계산한다.
+  - 루프를 한 번 돌 때마다 GPU에 작은 일을 몇 개씩 던진다.
+- 이 루프가 층마다 256번, 40층이면 forward 한 번에 256 × 40 = 10,240번 돈다.
+  - backward와 gradient checkpointing의 재계산까지 합치면 약 3배
+  - 루프 한 번에 작은 일을 몇 개씩 던지므로, 예시 하나에 작은 일을 10만 번 가까이 던지게 된다.
+  - 파이썬 루프는 CPU 코어를 하나만 쓰므로 코어가 많아도 빨라지지 않는다.
 
-```python
-# 개념을 보이기 위한 의사 코드
-for e in range(256):                              # expert 256개를 파이썬 루프로
-    idx = (assigned == e).nonzero()               # 이 expert에 배정된 토큰을 찾고
-    out.index_add_(0, idx, x[idx] @ W[e])         # 작은 행렬곱을 해서 제자리에 더한다
-```
-
-토큰마다 256개 중 8개의 expert만 쓰므로 expert별로 토큰을 골라내 따로 계산하는 것이다. 이것이 층마다 256번, 40층, forward와 backward, 그리고 gradient checkpointing의 재계산까지 곱해지면 예시 하나에 작은 커널을 수만 개 던지게 된다. 호스트의 CPU 코어가 아무리 많아도 파이썬 루프는 한 코어만 쓴다.
-
-**해결**: transformers에는 expert 구현을 고르는 옵션이 있다. `experts_implementation="grouped_mm"`은 토큰을 expert별로 묶어서 256개의 행렬곱을 연산 한 번으로 처리한다. `from_pretrained`에 넘기던 그 인자다.
+**해결**: expert 구현을 `grouped_mm`으로 변경
+- 토큰을 expert별로 묶어 256개의 행렬곱을 연산 한 번으로 처리하는 방식
+  - `from_pretrained`에 넘기던 `experts_implementation="grouped_mm"`
 
 | | eager | grouped_mm |
 |---|---|---|
 | 예시 하나 (8,128토큰) | 10.2초 | 2.5초 |
-| CPU 시간 | 14.9초 | 3.1초 |
 | GPU 시간 | 3.3초 | 2.4초 |
 | 속도 | 797토큰/초 | 3,255토큰/초 |
 
-GPU 시간이 전체 시간과 비슷해졌다. 이제 GPU가 병목이고, 이것이 정상이다. 다른 선택지인 `batched_mm`은 모든 expert를 모든 토큰에 펼쳐 계산하는 방식이라 96GB에서 메모리 초과로 죽었다.
-
-교훈은 **느리면 먼저 CPU 시간과 GPU 시간을 따로 재라**는 것이다. GPU가 전체 시간의 3분의 1만 일하고 있다면 더 좋은 GPU로 바꿔도 소용이 없다.
+- GPU 시간이 전체 시간과 거의 같아졌다. 
+  - GPU가 쉬지 않고 일한다는 뜻
 
 ### 원인 3. 처음 보는 길이마다 커널을 다시 컴파일했다
 3,255토큰/초는 **같은 예시를 반복해서** 잰 숫자였다. 실제 학습처럼 서로 다른 예시를 넣으면 다시 느려졌다. 통제 실험을 했다.
