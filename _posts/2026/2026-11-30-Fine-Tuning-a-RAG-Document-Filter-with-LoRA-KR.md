@@ -441,7 +441,7 @@ weight = torch.where(targets == y_id, y_weight, 1.0)
 return (ce * weight).sum() / weight.sum()
 ```
 
-`torch.where(조건, a, b)`는 조건이 참인 칸에 a를, 거짓인 칸에 b를 넣는다. 여기서는 정답이 ` Y` 토큰인 칸에만 `y_weight`를 넣고 나머지는 1로 둔다.
+`torch.where(조건, a, b)`는 조건이 참인 칸에 a를, 거짓인 칸에 b를 넣는다. 여기서는 정답이 `" Y"` 토큰인 칸에만 `y_weight`를 넣고 나머지는 1로 둔다.
 
 예를 들어 토큰 4개(Y, N, N, Y)의 loss가 `[0.5, 0.1, 0.2, 0.4]`이고 `y_weight = 3`이면 다음과 같다.
 
@@ -470,7 +470,7 @@ rows = load_jsonl(args.data / "train.jsonl")[: args.limit]
 examples = [encode(tok, r["messages"]) for r in rows]
 ```
 
-`[1] Y`를 토큰으로 쪼개면 `[`, `1`, `]`, ` Y`가 된다. 공백이 붙은 ` Y`와 공백이 없는 `Y`는 사전에서 번호가 다른 별개의 토큰이므로, 답에 실제로 나오는 ` Y`의 id를 구해 둔다. 인코딩할 때 `add_special_tokens=False`를 주면 문장 시작이나 문장 끝처럼 글자가 아닌 경계를 표시하는 특수 토큰을 붙이지 않는다.
+`[1] Y`를 토큰으로 쪼개면 `[`, `1`, `]`, `" Y"`가 된다. 공백이 붙은 `" Y"`와 공백이 없는 `"Y"`는 사전에서 번호가 다른 별개의 토큰이므로, 답에 실제로 나오는 `" Y"`의 id를 구해 둔다. 인코딩할 때 `add_special_tokens=False`를 주면 문장 시작이나 문장 끝처럼 글자가 아닌 경계를 표시하는 특수 토큰을 붙이지 않는다.
 
 데이터 2,950개는 시작할 때 전부 토큰화해서 메모리에 올려 둔다.
 

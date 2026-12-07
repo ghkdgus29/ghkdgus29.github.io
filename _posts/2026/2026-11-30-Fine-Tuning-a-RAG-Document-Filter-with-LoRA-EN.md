@@ -441,7 +441,7 @@ weight = torch.where(targets == y_id, y_weight, 1.0)
 return (ce * weight).sum() / weight.sum()
 ```
 
-`torch.where(condition, a, b)` puts a where the condition is true and b where it is false. Here it puts `y_weight` only where the correct token is ` Y`, and 1 everywhere else.
+`torch.where(condition, a, b)` puts a where the condition is true and b where it is false. Here it puts `y_weight` only where the correct token is `" Y"`, and 1 everywhere else.
 
 For example, if the losses of 4 tokens (Y, N, N, Y) are `[0.5, 0.1, 0.2, 0.4]` and `y_weight = 3`, we get the following.
 
@@ -470,7 +470,7 @@ rows = load_jsonl(args.data / "train.jsonl")[: args.limit]
 examples = [encode(tok, r["messages"]) for r in rows]
 ```
 
-Splitting `[1] Y` into tokens gives `[`, `1`, `]`, ` Y`. ` Y` with a leading space and `Y` without one are separate tokens with different ids in the vocabulary, so the id of ` Y`, the one that actually appears in the answer, is looked up in advance. Passing `add_special_tokens=False` when encoding keeps the tokenizer from adding special tokens that mark boundaries rather than characters, such as start-of-sentence or end-of-sentence.
+Splitting `[1] Y` into tokens gives `[`, `1`, `]`, `" Y"`. `" Y"` with a leading space and `"Y"` without one are separate tokens with different ids in the vocabulary, so the id of `" Y"`, the one that actually appears in the answer, is looked up in advance. Passing `add_special_tokens=False` when encoding keeps the tokenizer from adding special tokens that mark boundaries rather than characters, such as start-of-sentence or end-of-sentence.
 
 All 2,950 examples are tokenized at startup and kept in memory.
 
