@@ -5,7 +5,7 @@ title: RAG 문서 필터를 LoRA로 파인튜닝하기
 date:   2026-12-06 20:52:00 +0900
 excerpt: "RAG 문서 필터를 LoRA로 파인튜닝하기"
 categories:
- - Engineering
+ - Research
  - LoRA
  - RAG
 lang: kr

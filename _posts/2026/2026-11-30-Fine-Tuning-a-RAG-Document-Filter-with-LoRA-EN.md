@@ -5,7 +5,7 @@ title: Fine-Tuning a RAG Document Filter with LoRA
 date:   2026-12-06 20:52:00 +0900
 excerpt: "Fine-Tuning a RAG Document Filter with LoRA"
 categories:
- - Engineering
+ - Research
  - LoRA
  - RAG
 lang: en
