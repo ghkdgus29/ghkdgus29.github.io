@@ -740,9 +740,9 @@ for i, idx in enumerate(order[: total_steps * args.accum]):
 
 루프 안에서 쓰는 값은 세 가지다.
 
-- `ids`: 예시 하나를 토큰 id로 바꾼 정수 리스트다. 프롬프트와 정답, eos가 한 줄로 이어져 있다.
-- `p_len`: 프롬프트 부분의 토큰 수다. 어디부터가 정답인지 구분하는 데 쓴다.
-- `n_pad`: 길이를 128의 배수로 맞추려고 뒤에 붙이는 pad 토큰의 개수다(`config.PAD_MULTIPLE = 128`).
+- `ids`: 예시 하나를 토큰 id로 바꾼 정수 리스트. 프롬프트와 정답, eos가 한 줄로 이어져 있다.
+- `p_len`: 프롬프트 부분의 토큰 수. 어디부터가 정답인지 구분하는 데 쓴다.
+- `n_pad`: 길이를 128의 배수로 맞추려고 뒤에 붙이는 pad 토큰의 개수(`config.PAD_MULTIPLE = 128`)
 
 `(-len(ids)) % 128`은 다음 128의 배수까지 모자란 개수를 구하는 식이다. 길이가 8,308이면 12가 나와서 pad 12개를 붙여 8,320이 되고, 이미 128의 배수면 0이 나온다. 이렇게 하는 이유는 길이의 가짓수를 줄여 학습 속도를 올리기 위해서다. 최적화 커널이 처음 보는 입력 길이마다 다시 컴파일되기 때문에, 길이가 128의 배수로만 나오게 해서 컴파일 횟수를 줄인다.
 
@@ -769,7 +769,7 @@ for i, idx in enumerate(order[: total_steps * args.accum]):
         # (로그 기록과 어댑터 저장)
 ```
 
-여러 예시의 기울기를 평균 내면 예시마다의 특이한 부분은 상쇄되고 공통된 방향이 남는다. 배치를 쓰는 이유가 이 안정성이다. 여기서는 배치를 쓸 수 없으므로 다른 방법으로 같은 효과를 낸다. PyTorch의 `backward()`는 기울기를 덮어쓰지 않고 더하는데, 이 성질을 이용하면 예시를 하나씩 넣고도 배치의 기울기 평균을 구할 수 있다.
+여러 예시의 기울기를 평균 내면 예시별 특이값은 상쇄되고 공통된 방향이 남는다. 보통은 예시를 배치로 묶어 이 평균을 구한다. 하지만 메모리 문제 때문에 배치를 쓸 수 없으므로, 예시를 하나씩 넣으면서 기울기를 쌓아 두는 방식을 사용한다. PyTorch의 `backward()`는 기울기를 덮어쓰지 않고 더하기 때문에, 예시를 하나씩 넣고도 배치의 기울기 평균을 구할 수 있다.
 
 ![예시 8개의 기울기를 쌓은 뒤 opt.step()으로 한 번 갱신하고 opt.zero_grad()로 비운다](/assets/images/posts/261130-6.png)
 
@@ -795,7 +795,7 @@ for i, idx in enumerate(order[: total_steps * args.accum]):
         # (로그 기록과 어댑터 저장)
 ```
 
-`clip_grad_norm_(params, 1.0)`은 모든 LoRA 파라미터의 기울기를 하나의 긴 벡터로 보고, 그 길이(norm)가 1.0을 넘으면 방향은 그대로 두고 길이만 1.0으로 줄인다. 어쩌다 나오는 거대한 기울기 한 방이 학습을 망치는 것을 막는 안전장치다.
+`clip_grad_norm_(params, 1.0)`은 모든 LoRA 파라미터의 기울기를 하나의 긴 벡터로 보고, 그 길이가 1.0을 넘으면 방향은 그대로 두고 길이만 1.0으로 줄인다. 어쩌다 나오는 거대한 기울기 한 방이 학습을 망치는 것을 막기 위함이다.
 
 <br>
 
@@ -814,7 +814,7 @@ if opt_step % args.save_every == 0:
 
 step마다 로그를 한 줄씩 남긴다.
 
-| 값 | 무엇을 보나 |
+| 값 | 로깅 대상 |
 |---|---|
 | `loss` | 최근 8개 예시의 평균 |
 | `lr` | 스케줄이 의도대로 움직이는지 |
@@ -823,7 +823,18 @@ step마다 로그를 한 줄씩 남긴다.
 
 `model.save_pretrained()`는 PEFT 모델에서는 어댑터만 저장한다. `A`, `B` 값이 든 `adapter_model.safetensors`와 설정이 든 `adapter_config.json`이 만들어지고, 원래 가중치 72GB는 저장하지 않는다.
 
-여기까지가 학습 코드 전체다. 줄여 말하면 "예시를 토큰으로 바꾸고, 답 위치의 cross-entropy를 구하고, 8개씩 모아 LoRA 파라미터를 고치는" 루프다.
+<br>
+
+## 정리
+지금까지 학습 스크립트 `train_lora.py`를 처음부터 끝까지 살펴봤다. 스크립트가 하는 일을 순서대로 다시 정리하면 다음과 같다.
+
+1. **`encode()`**: 예시를 chat template에 넣어 토큰 id로 바꾸고, 정답이 시작되는 위치를 찾는다.
+2. **`answer_loss()`**: 정답 위치에서만 cross-entropy를 구한다.
+3. **모델 준비**: 가중치를 읽고 gradient checkpointing을 켠 뒤 LoRA를 붙인다. 원래 가중치는 고정되고 `A`, `B`만 학습된다.
+4. **학습 루프**: 예시를 하나씩 forward해 기울기를 8개씩 쌓고, 크기를 1.0으로 제한한 뒤 LoRA 파라미터를 고친다. 학습률은 warmup 뒤 선형으로 줄어든다.
+5. **로그와 저장**: step마다 로그를 남기고, 일정 간격으로 어댑터를 저장한다.
+
+한 문장으로 줄이면 "예시를 토큰으로 바꾸고, 정답 위치의 cross-entropy를 구하고, 8개씩 모아 LoRA 파라미터를 고치는" 루프다. 다음 장에서는 이 스크립트를 실제 GPU에서 돌리면서 겪은 문제를 다룬다.
 
 <br>
 
@@ -848,7 +859,7 @@ GPU는 RunPod에서 시간 단위로 빌렸다. pod 하나에서 스모크 테�
 
 <br>
 
-### 접속하고 처음 확인할 것
+### pod 확인
 
 ```bash
 nvidia-smi
@@ -862,22 +873,18 @@ df -h / /workspace
 
 ## 학습이 너무 느린 문제
 처음 학습을 돌렸을 때 속도는 370토큰/초였다. 학습 데이터가 2,470만 토큰이므로 1 epoch에 18.5시간이 걸리는 속도다.
-<!-- 
-1. 경고 로그를 읽는다.
-2. 프로파일러로 CPU 시간과 GPU 시간을 따로 잰다.
-3. 통제 실험을 한다. 한 번에 한 가지만 바꿔서 잰다. -->
 
 <br>
 
 ### 원인 1. 최적화 커널이 조용히 꺼져 있었다
 GPU에서 실행되는 함수 하나를 커널이라고 한다. 같은 계산이라도 커널을 어떻게 짰느냐에 따라 속도가 몇 배씩 차이 난다.
 
-Qwen3.6의 40층 중 30층(Gated DeltaNet)의 핵심 연산에는 구현이 두 가지 있다.
+Qwen3.6의 40층 중 30층(Gated DeltaNet)의 핵심 연산에는 두 가지 구현이 있다.
 
-- 참조 구현: 순수 PyTorch로 쓴 것이다. 느리지만 어디서든 돈다.
-- 최적화 커널: `flash-linear-attention`(fla) 패키지가 제공하는 빠른 GPU 전용 구현이다.
+- 순수 PyTorch 구현, 느리지만 어디서든 돈다.
+- `flash-linear-attention`(fla) 패키지가 제공하는 빠른 GPU 전용 구현
 
-transformers는 최적화 커널을 불러오지 못하면 에러 없이 참조 구현으로 돌고, 경고만 한 줄 찍는다. 학습 로그에 바로 그 경고가 있었다.
+transformers는 최적화 커널을 불러오지 못하면 에러 없이 순수 PyTorch 구현으로 돌고, 경고만 한 줄 찍는다. 학습 로그에 바로 그 경고가 있었다.
 
 ```
 `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation
@@ -885,15 +892,15 @@ transformers는 최적화 커널을 불러오지 못하면 에러 없이 참조 
 
 원인은 버전 불일치였다. `pip install`이 받은 fla 최신 버전(0.6.0)이 템플릿에 깔린 torch 2.8.0과 맞지 않았다.
 
-해결: fla를 0.3.2로 내렸고, 속도가 370 → 797토큰/초가 됐다.
+fla를 0.3.2로 내린 이후에, 속도가 370 → 797토큰/초로 개선됨을 확인했다.
 
 <br>
 
 ### 원인 2. MoE expert 계산이 CPU 병목이었다
 예시 하나(8,128토큰)를 처리하는 시간을 두 가지 방법으로 쟀다.
 
-- 벽시계: 전체 경과 시간이다.
-- `torch.profiler`: PyTorch 내장 프로파일러다. 연산별로 CPU 시간과 GPU 시간을 따로 기록한다.
+- `time.time()`: 시작부터 끝까지 실제로 흐른 시간(wall-clock time)을 잰다.
+- `torch.profiler`: PyTorch 내장 프로파일러. 연산별로 CPU 시간과 GPU 시간을 따로 기록한다.
 
 ```python
 def step():
@@ -905,7 +912,7 @@ def step():
 for i in range(2):
     step()
 
-# 2) 한 step 전체 시간: 벽시계로 잰다
+# 2) 한 step의 실제 경과 시간: time.time()으로 잰다
 torch.cuda.synchronize(); t0 = time.time()
 step()
 torch.cuda.synchronize(); dt = time.time() - t0        # → 10.2초
@@ -914,30 +921,29 @@ torch.cuda.synchronize(); dt = time.time() - t0        # → 10.2초
 from torch.profiler import profile, ProfilerActivity
 with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA]) as prof:
     step(); torch.cuda.synchronize()
-print(prof.key_averages().table(sort_by="self_cuda_time_total", row_limit=18))   # GPU 시간순
-print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=18))    # CPU 시간순
+print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=18))    # CPU 시간이 큰 연산부터
 ```
 
-`torch.cuda.synchronize()`는 GPU가 받은 일을 다 끝낼 때까지 기다린다. 프로파일러는 `with` 블록 안에서 실행된 연산을 전부 기록한다. 연산마다 CPU 시간, GPU 시간, 호출 횟수가 한 줄로 나오는 표를 정렬만 바꿔 두 번 찍었다. GPU 시간순으로는 GPU가 어떤 연산에 시간을 가장 많이 쓰는지를 보고, CPU 시간순으로는 CPU가 어떤 연산에 시간을 가장 많이 쓰는지를 본다.
+`torch.cuda.synchronize()`는 GPU가 받은 일을 다 끝낼 때까지 기다린다. 프로파일러는 `with` 블록 안에서 실행된 연산을 전부 기록한다. `table()`은 연산마다 CPU 시간, GPU 시간, 호출 횟수를 한 줄씩 찍고, 맨 아래에 모든 연산의 시간을 더한 합계(`Self CPU time total`, `Self CUDA time total`)를 붙인다.
 
 결과는 다음과 같았다.
 
 | | 시간 |
 |---|---|
-| `step()` 한 번 (벽시계) | 10.2초 |
-| 그중 GPU가 실제로 계산한 시간 (프로파일러의 GPU 시간 합계) | 3.3초 |
+| `step()` 한 번의 실제 경과 시간 (`time.time()`으로 잰 값) | 10.2초 |
+| 그중 GPU가 실제로 계산한 시간 (`Self CUDA time total`) | 3.3초 |
 
-10.2초 중 GPU가 일한 시간은 3.3초였고, 나머지 시간에 GPU는 idle이었다. GPU가 느린 것이 아니라 CPU가 GPU에 일을 주는 속도가 느린 것이다.
+10.2초 중 GPU가 일한 시간은 3.3초였고, 나머지 시간에 GPU는 idle임을 알 수 있다. 즉, GPU가 느린 것이 아니라 CPU가 GPU에 일을 주는 속도가 느린 것이다.
 
 PyTorch에서 `a @ b` 같은 연산을 하나 쓰면, 파이썬(CPU)이 그 연산을 준비해서 GPU에 "이 커널을 실행하라"고 던진다. 커널 하나가 큰 일을 하면 준비 비용은 무시할 만하다. 하지만 아주 작은 커널을 수만 번 던지면, 커널을 준비해서 던지는 CPU 쪽 비용이 전체 시간을 지배하고 GPU는 idle 상태로 다음 일을 기다리게 된다.
 
-작은 일을 수만 번 던지는 곳은 MoE expert 계산이었다. 프로파일러 표를 CPU 시간순으로 보면 상위 항목이 전부 expert 계산에 쓰이는 작은 연산이다.
+작은 일을 수만 번 던지는 곳이 바로 MoE expert 계산이다. 프로파일러 표를 CPU 시간순으로 보면 상위 항목이 전부 expert 계산에 쓰이는 작은 연산이다.
 
-transformers의 기본 expert 구현(`eager`)은 expert 256개를 파이썬 `for` 루프로 하나씩 돈다. expert마다 자기에게 배정된 토큰을 골라내고, 그 토큰들만 작은 행렬곱으로 계산한다. 루프를 한 번 돌 때마다 GPU에 작은 일을 몇 개씩 던지는 구조다.
+transformers의 기본 expert 구현(`eager`)은 expert 256개를 파이썬 `for` 루프로 하나씩 돈다. expert마다 자기에게 배정된 토큰을 골라내고, 그 토큰들만 작은 행렬곱으로 계산한다. 루프를 한 번 돌 때마다 GPU에 작은 일을 몇 개씩 던지는 구조이다.
 
-이 루프가 층마다 256번 돌고, 40층이면 forward 한 번에 256 × 40 = 10,240번 돈다. backward와 gradient checkpointing의 재계산까지 합치면 약 3배가 된다. 루프 한 번에 작은 일을 몇 개씩 던지므로, 예시 하나에 작은 일을 10만 번 가까이 던지는 셈이다. 게다가 파이썬 루프는 CPU 코어를 하나만 쓰므로 코어가 많아도 빨라지지 않는다.
+이 루프가 층마다 256번 돌고, 40층이면 forward 한 번에 256 × 40 = 10,240번을 돌게 된다. backward와 gradient checkpointing의 재계산까지 합치면 약 3배가 된다. 루프 한 번에 작은 일을 몇 개씩 던지므로, 예시 하나에 작은 일을 10만 번 가까이 던지는 셈이다. 게다가 파이썬 루프는 CPU 코어를 하나만 쓰므로 코어가 많아도 빨라지지 않는다.
 
-해결: expert 구현을 `grouped_mm`으로 바꿨다. 토큰을 expert별로 묶어 256개의 행렬곱을 연산 한 번으로 처리하는 방식이다. 앞에서 `from_pretrained`에 넘기던 `experts_implementation="grouped_mm"`이 이 설정이다.
+expert 구현을 `grouped_mm`으로 바꿈으로서 성능 문제를 해결하였다. 토큰을 expert별로 묶어 256개의 행렬곱을 연산 한 번으로 처리하는 방식이다. 앞에서 `from_pretrained`에 넘기던 `experts_implementation="grouped_mm"`이 이 설정이다.
 
 | | eager | grouped_mm |
 |---|---|---|
@@ -968,7 +974,7 @@ tail -f /workspace/train.log
 |---|---|---|---|---|---|---|---|
 | 평균 loss | 0.0153 | 0.0075 | 0.0050 | 0.0048 | 0.0038 | 0.0044 | 0.0047 |
 
-loss는 150 step쯤부터 0.004~0.005에서 평평해졌다. 다만 앞에서 말했듯 loss는 대부분 형식 토큰이 차지하므로, 이 숫자만으로는 필터가 좋아졌는지 알 수 없다.
+loss는 150 step쯤부터 0.004~0.005에서 평평해졌다. 다만 loss는 대부분 형식 토큰이 차지하므로, 이 숫자만으로는 필터가 좋아졌는지 알 수 없다.
 
 <br>
 
@@ -995,7 +1001,7 @@ with torch.no_grad():
                          pad_token_id=tok.pad_token_id)
 ```
 
-`output_logits=True`를 주면 생성한 토큰마다 그 자리의 logits를 같이 돌려준다. 이것으로 문서별 점수를 만든다.
+`output_logits=True`를 주면 생성한 토큰마다 그 자리의 logits를 같이 돌려준다. 이것으로 문서별 점수를 알 수 있다.
 
 <br>
 
@@ -1007,7 +1013,7 @@ with torch.no_grad():
 | LoRA | 0.938 | 0.937 | 0.945 | 0.904 | 1.21 |
 | 서비스 필터 (GEPA 프롬프트) | 0.893 | 0.883 | 0.926 | 0.801 | 1.28 |
 
-학습 전과 후의 차이는 실제 출력 하나로 잘 보인다. 아래는 정답이 1번과 6번인 multi-hop 문항의 문서별 점수다.
+학습 전과 후의 차이는 실제 출력 하나로도 잘 보인다. 아래는 정답이 1번과 6번인 multi-hop 문항의 문서별 점수다.
 
 | 문서 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -1015,4 +1021,4 @@ with torch.no_grad():
 | 학습 전 | 0.96 | 0.92 | 0.00 | 0.97 | 0.00 | 1.00 | 0.00 | 1.00 | 0.93 | 0.00 |
 | 학습 후 | 1.00 | 0.01 | 0.00 | 0.01 | 0.00 | 0.98 | 0.00 | 0.00 | 0.00 | 0.00 |
 
-학습 전 모델은 주제가 비슷한 문서 6개에 전부 0.9 이상을 준다. 학습 후에는 정답 둘만 남는다. 학습이 가르친 것은 주로 "주제만 같은 문서에 N이라고 말하는 법"이다.
+학습 전 모델은 주제가 비슷한 문서 6개에 전부 0.9 이상을 준다. 반면, 학습 후에는 정답 둘만 정확하게 남는다. 이를 통해, "주제만 같은 문서에 N이라고 말하는 법"을 학습 시켰음을 알 수 있다.
