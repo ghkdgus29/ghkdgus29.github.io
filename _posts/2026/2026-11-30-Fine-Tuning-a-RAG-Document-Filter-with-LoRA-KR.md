@@ -32,6 +32,7 @@ ERP 매뉴얼을 답변 근거로 쓰는 RAG 챗봇의 검색 파이프라인은
 | reranker 후 상위 10개 | 10.0 | 0.941 | 0.112 |
 | LLM 필터 (프롬프트 튜닝 전) | 1.89 | 0.895 | 0.680 |
 | LLM 필터 (GEPA로 프롬프트 튜닝) | 1.33 | 0.873 | 0.840 |
+{: .table-auto}
 
 dense 검색부터 reranker 상위 10개까지는 recall이 0.9를 넘는다. 정답 손실이 주로 LLM 필터 단계에서 생김을 알 수 있다.
 
@@ -44,6 +45,7 @@ dense 검색부터 reranker 상위 10개까지는 recall이 0.9를 넘는다. �
 | 정답 없이 다른 문서를 고름 | 0.322 |
 | 정답을 포함하여 다른 문서를 더 고름 | 0.601 |
 | 정답을 정확히 고름 (oracle) | 0.897 |
+{: .table-auto}
 
 
 <br>
@@ -121,6 +123,7 @@ dense 검색부터 reranker 상위 10개까지는 recall이 0.9를 넘는다. �
 | train | 2,950 (2,447 / 503) | 3,453 / 26,047 | 8,308 / 13,649 | 24.7M |
 | val | 303 (268 / 35) | 338 / 2,692 | 8,478 / 13,302 | 2.6M |
 | test | 300 (240 / 60) | 343 / 2,657 | 8,432 / 12,770 | 2.5M |
+{: .table-auto}
 
 - 예시 하나가 8천~1만 4천 토큰이다. 문서 10개의 본문이 통째로 들어가기 때문이다.
 
@@ -509,6 +512,7 @@ Forward
 | 연산 1 | $$h = w_1 \times x = 3 \times 2$$ | $$h = 6$$ |
 | 연산 2 | $$y = w_2 \times h = 0.5 \times 6$$ | $$y = 3$$ |
 | loss | $$L = (y - 1)^2 = 2^2$$ | $$L = 4$$ |
+{: .table-auto}
 
 Backward
 
@@ -520,6 +524,7 @@ Backward
 | $$\dfrac{\partial L}{\partial w_2} = \dfrac{\partial L}{\partial y} \times \dfrac{\partial y}{\partial w_2} = \dfrac{\partial L}{\partial y} \times h$$ | $$4 \times 6 = 24$$ | $$h = 6$$ |
 | $$\dfrac{\partial L}{\partial h} = \dfrac{\partial L}{\partial y} \times \dfrac{\partial y}{\partial h} = \dfrac{\partial L}{\partial y} \times w_2$$ | $$4 \times 0.5 = 2$$ | |
 | $$\dfrac{\partial L}{\partial w_1} = \dfrac{\partial L}{\partial h} \times \dfrac{\partial h}{\partial w_1} = \dfrac{\partial L}{\partial h} \times x$$ | $$2 \times 2 = 4$$ | $$x = 2$$ |
+{: .table-auto}
 
 $$w_2$$의 기울기를 구하는 순간 $$h = 6$$이 필요하다. 그래서 보통은 forward를 하면서 모든 연산의 입력값(중간값, activation)을 전부 메모리에 남겨 두고 backward 때 꺼내 쓴다. 예시에서는 층의 입력 $$x$$와 층 안쪽 중간값 $$h$$가 둘 다 저장 대상이다.
 
@@ -535,6 +540,7 @@ checkpointing을 켜는 것은 `gradient_checkpointing_enable()`이다. `use_ree
 | 층 안쪽의 기울기를 계산할지 정하는 기준 | 층 입력에 기울기 계산 표시(`requires_grad=True`)가 있는지만 본다 | 층 안쪽에 학습 대상(LoRA 가중치)이 있는지도 본다 |
 | 층 입력에 기울기 계산 표시가 없을 때 (`requires_grad=False`) | 층 안쪽의 기울기를 계산하지 않는다. LoRA 가중치가 학습되지 않음 | LoRA 가중치의 기울기가 정상적으로 계산됨 |
 | `enable_input_require_grads()` | 필요 | 없어도 됨 |
+{: .table-auto}
 
 <br>
 
@@ -585,6 +591,7 @@ $$A$$는 입력에서 무엇을 볼지를 결정한다. 여기서는 첫 칸과 
 | $$[3, 5, 1]$$ | $$5$$ | $$[5, 10, 15]$$ |
 | $$[1, 0, 0]$$ | $$1$$ | $$[1, 2, 3]$$ |
 | $$[0, 9, 0]$$ | $$0$$ | $$[0, 0, 0]$$ |
+{: .table-auto}
 
 보정값은 어떤 입력이 들어오든 $$[1, 2, 3]$$에 숫자 하나를 곱한 꼴이다. 출력이 움직일 수 있는 방향이 $$[1, 2, 3]$$ 하나뿐이므로 랭크가 1이다. $$r = 16$$이면 랭크는 16이 된다.
 
@@ -606,6 +613,7 @@ lora = LoraConfig(r=config.LORA_R, lora_alpha=config.LORA_ALPHA, lora_dropout=0.
 | `lora_dropout` | 0.0 | 학습 중 LoRA 경로의 입력 일부를 무작위로 0으로 만드는 과적합 방지 장치. 1 epoch만 돌아 과적합 여지가 작아 0 |
 | `task_type` | `"CAUSAL_LM"` | 다음 토큰 예측 모델이라는 표시 |
 | `target_modules` | 이름 10개 | LoRA를 붙일 선형층의 이름 |
+{: .table-auto}
 
 <br>
 
@@ -624,6 +632,7 @@ LORA_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "i
 | `o_proj` (output) | 모은 내용을 토큰 벡터에 더할 형태로 바꾼다 |
 | `in_proj_qkv`, `in_proj_z`, `out_proj` | 선형 어텐션 층의 선형층. 이름만 다르고, 위의 q, k, v, o처럼 다른 토큰에서 정보를 가져오는 데 쓰인다 |
 | `gate_proj`, `up_proj`, `down_proj` | MLP의 선형층. attention이 가져온 정보로 토큰의 벡터를 가공한다 |
+{: .table-auto}
 
 256개 expert에는 `target_modules`로 LoRA가 붙지 않는다. 따로 붙이는 옵션(`target_parameters`)도 있지만, 본 학습에서는 메모리 초과 위험이 있어 쓰지 않았다.
 
@@ -648,6 +657,7 @@ LORA_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "i
 | `logits_to_keep` | logits (13.5GB → 수십 MB) |
 | gradient checkpointing | 층마다 저장하는 활성값 |
 | LoRA | 기울기와 Adam 상태 (420GB → 19M 파라미터 분량) |
+{: .table-auto}
 
 <br>
 
@@ -820,6 +830,7 @@ step마다 로그를 한 줄씩 남긴다.
 | `lr` | 현재 학습률. 스케줄이 의도대로 움직이는지 확인한다 |
 | `tokens_per_s` | 처리 속도 |
 | `max_mem_gb` | GPU 메모리 최대 사용량 |
+{: .table-auto}
 
 `model.save_pretrained()`는 PEFT 모델에서는 어댑터만 저장한다. `A`, `B` 값이 든 `adapter_model.safetensors`와 설정이 든 `adapter_config.json`이 만들어지고, 원래 가중치 72GB는 저장하지 않는다.
 
@@ -856,6 +867,7 @@ GPU는 RunPod에서 시간 단위로 빌렸다. pod 하나에서 스모크 테�
 | Volume Disk | 30GB | 데이터, 스크립트, 어댑터, 평가 결과를 두는 작업 폴더(`/workspace`) |
 | Network Volume | x | 가중치는 매번 새로 받는다 |
 | 포트 | 22 (SSH) | |
+{: .table-auto}
 
 <br>
 
@@ -932,6 +944,7 @@ print(prof.key_averages().table(sort_by="self_cpu_time_total", row_limit=18))   
 |---|---|
 | `step()` 한 번의 실제 경과 시간 (`time.time()`으로 잰 값) | 10.2초 |
 | 그중 GPU가 실제로 계산한 시간 (`Self CUDA time total`) | 3.3초 |
+{: .table-auto}
 
 10.2초 중 GPU가 일한 시간은 3.3초였고, 나머지 시간에 GPU는 idle임을 알 수 있다. 즉, GPU가 느린 것이 아니라 CPU가 GPU에 일을 주는 속도가 느린 것이다.
 
@@ -950,6 +963,7 @@ expert 구현을 `grouped_mm`으로 바꿈으로써 성능 문제를 해결하�
 | 예시 하나 (8,128토큰) | 10.2초 | 2.5초 |
 | GPU 시간 | 3.3초 | 2.4초 |
 | 속도 | 797토큰/초 | 3,255토큰/초 |
+{: .table-auto}
 
 GPU 시간이 전체 시간과 거의 같아졌다. GPU가 쉬지 않고 일한다는 뜻이다.
 
@@ -969,10 +983,12 @@ tail -f /workspace/train.log
 | 처리량 | 2,470만 토큰, 평균 약 2,800토큰/초 |
 | 최대 메모리 | 77.1GB |
 | 어댑터 크기 | 76MB |
+{: .table-auto}
 
 | step | 1-50 | 51-100 | 101-150 | 151-200 | 201-250 | 251-300 | 301-368 |
 |---|---|---|---|---|---|---|---|
 | 평균 loss | 0.0153 | 0.0075 | 0.0050 | 0.0048 | 0.0038 | 0.0044 | 0.0047 |
+{: .table-auto}
 
 loss는 150 step쯤부터 0.004~0.005에서 평평해졌다. 다만 loss는 대부분 형식 토큰이 차지하므로, 이 숫자만으로는 필터가 좋아졌는지 알 수 없다.
 
@@ -1012,6 +1028,7 @@ with torch.no_grad():
 |---|---|---|---|---|---|
 | LoRA | 0.938 | 0.937 | 0.945 | 0.904 | 1.21 |
 | 서비스 필터 (GEPA 프롬프트) | 0.893 | 0.883 | 0.926 | 0.801 | 1.28 |
+{: .table-auto}
 
 학습 전과 후의 차이는 실제 출력 하나로도 잘 보인다. 아래는 정답이 1번과 6번인 multi-hop 문항의 문서별 점수다.
 
@@ -1020,5 +1037,6 @@ with torch.no_grad():
 | 정답 | Y | N | N | N | N | Y | N | N | N | N |
 | 학습 전 | 0.96 | 0.92 | 0.00 | 0.97 | 0.00 | 1.00 | 0.00 | 1.00 | 0.93 | 0.00 |
 | 학습 후 | 1.00 | 0.01 | 0.00 | 0.01 | 0.00 | 0.98 | 0.00 | 0.00 | 0.00 | 0.00 |
+{: .table-auto}
 
 학습 전 모델은 주제가 비슷한 문서 6개에 전부 0.9 이상을 준다. 반면, 학습 후에는 정답 둘만 정확하게 남는다. 이를 통해 모델이 "주제만 같은 문서에 N이라고 말하는 법"을 배웠음을 알 수 있다.

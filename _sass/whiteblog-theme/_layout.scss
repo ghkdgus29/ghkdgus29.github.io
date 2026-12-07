@@ -386,6 +386,21 @@ table td:not(:last-child) {
   width: 1%;
 }
 
+// Opt-in per table: put `{: .table-auto}` on the line right below a markdown table.
+// Columns are sized by their content instead of squeezing every column but the last.
+table.table-auto th,
+table.table-auto td {
+  width: auto;
+  word-break: keep-all;
+}
+
+@media screen and (max-width: 949px) {
+  table.table-auto {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
 table th {
   background: var(--color-primary);
   color: #fff;

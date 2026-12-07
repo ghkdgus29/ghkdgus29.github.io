@@ -32,6 +32,7 @@ To find out which stage loses the correct documents, I measured at each stage th
 | Top 10 after the reranker | 10.0 | 0.941 | 0.112 |
 | LLM filter (before prompt tuning) | 1.89 | 0.895 | 0.680 |
 | LLM filter (prompt tuned with GEPA) | 1.33 | 0.873 | 0.840 |
+{: .table-auto}
 
 From dense retrieval through the reranker's top 10, recall stays above 0.9. Most of the loss happens at the LLM filter stage.
 
@@ -44,6 +45,7 @@ When the filter is wrong, the answer is wrong too. Measuring the factual correct
 | Picked other documents, without the correct one | 0.322 |
 | Picked the correct one plus other documents | 0.601 |
 | Picked exactly the correct ones (oracle) | 0.897 |
+{: .table-auto}
 
 
 <br>
@@ -121,6 +123,7 @@ The output is one Y/N line per document, instead of a list of the correct docume
 | train | 2,950 (2,447 / 503) | 3,453 / 26,047 | 8,308 / 13,649 | 24.7M |
 | val | 303 (268 / 35) | 338 / 2,692 | 8,478 / 13,302 | 2.6M |
 | test | 300 (240 / 60) | 343 / 2,657 | 8,432 / 12,770 | 2.5M |
+{: .table-auto}
 
 - One example is 8,000 to 14,000 tokens, because it contains the full body of 10 documents.
 
@@ -509,6 +512,7 @@ Forward
 | Operation 1 | $$h = w_1 \times x = 3 \times 2$$ | $$h = 6$$ |
 | Operation 2 | $$y = w_2 \times h = 0.5 \times 6$$ | $$y = 3$$ |
 | loss | $$L = (y - 1)^2 = 2^2$$ | $$L = 4$$ |
+{: .table-auto}
 
 Backward
 
@@ -520,6 +524,7 @@ The expressions to differentiate are $$L = (y - 1)^2$$, $$y = w_2 \times h$$, an
 | $$\dfrac{\partial L}{\partial w_2} = \dfrac{\partial L}{\partial y} \times \dfrac{\partial y}{\partial w_2} = \dfrac{\partial L}{\partial y} \times h$$ | $$4 \times 6 = 24$$ | $$h = 6$$ |
 | $$\dfrac{\partial L}{\partial h} = \dfrac{\partial L}{\partial y} \times \dfrac{\partial y}{\partial h} = \dfrac{\partial L}{\partial y} \times w_2$$ | $$4 \times 0.5 = 2$$ | |
 | $$\dfrac{\partial L}{\partial w_1} = \dfrac{\partial L}{\partial h} \times \dfrac{\partial h}{\partial w_1} = \dfrac{\partial L}{\partial h} \times x$$ | $$2 \times 2 = 4$$ | $$x = 2$$ |
+{: .table-auto}
 
 At the moment the gradient of $$w_2$$ is computed, $$h = 6$$ is needed. So normally, forward keeps the input of every operation (the intermediate values, or activations) in memory, and backward reads them back. In the example, both the layer input $$x$$ and the intermediate value $$h$$ inside the layer have to be stored.
 
@@ -535,6 +540,7 @@ Checkpointing is turned on by `gradient_checkpointing_enable()`. `use_reentrant`
 | What decides whether gradients inside a layer are computed | Only whether the layer input is marked for gradient computation (`requires_grad=True`) | Also whether there is something to train (LoRA weights) inside the layer |
 | When the layer input is not marked for gradient computation (`requires_grad=False`) | Gradients inside the layer are not computed. The LoRA weights are not trained | The gradients of the LoRA weights are computed correctly |
 | `enable_input_require_grads()` | Required | Not needed |
+{: .table-auto}
 
 <br>
 
@@ -585,6 +591,7 @@ $$A$$ decides what to look at in the input. Here it looks at the first and third
 | $$[3, 5, 1]$$ | $$5$$ | $$[5, 10, 15]$$ |
 | $$[1, 0, 0]$$ | $$1$$ | $$[1, 2, 3]$$ |
 | $$[0, 9, 0]$$ | $$0$$ | $$[0, 0, 0]$$ |
+{: .table-auto}
 
 Whatever the input is, the correction is $$[1, 2, 3]$$ multiplied by a single number. The output can move in only one direction, $$[1, 2, 3]$$, so the rank is 1. With $$r = 16$$ the rank is 16.
 
@@ -606,6 +613,7 @@ lora = LoraConfig(r=config.LORA_R, lora_alpha=config.LORA_ALPHA, lora_dropout=0.
 | `lora_dropout` | 0.0 | A guard against overfitting that randomly zeroes part of the input of the LoRA path during training. Set to 0 because only 1 epoch is run and there is little room to overfit |
 | `task_type` | `"CAUSAL_LM"` | Marks the model as a next-token prediction model |
 | `target_modules` | 10 names | Names of the linear layers to attach LoRA to |
+{: .table-auto}
 
 <br>
 
@@ -624,6 +632,7 @@ LORA_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "i
 | `o_proj` (output) | Turns the collected content into a form that can be added to the token vector |
 | `in_proj_qkv`, `in_proj_z`, `out_proj` | Linear layers of the linear-attention layers. Only the names differ. Like q, k, v, and o above, they are used to bring in information from other tokens |
 | `gate_proj`, `up_proj`, `down_proj` | Linear layers of the MLP. They process the token's vector using the information that attention brought in |
+{: .table-auto}
 
 LoRA is not attached to the 256 experts through `target_modules`. There is an option that attaches it to them separately (`target_parameters`), but I did not use it in the main training run because of the risk of running out of memory.
 
@@ -648,6 +657,7 @@ The memory-saving methods that have come up so far are as follows.
 | `logits_to_keep` | logits (13.5GB → tens of MB) |
 | gradient checkpointing | The activations stored for each layer |
 | LoRA | Gradients and Adam state (420GB → the amount for 19M parameters) |
+{: .table-auto}
 
 <br>
 
@@ -820,6 +830,7 @@ One log line is written per step.
 | `lr` | The current learning rate. Used to check that the schedule moves as intended |
 | `tokens_per_s` | Processing speed |
 | `max_mem_gb` | Peak GPU memory usage |
+{: .table-auto}
 
 For a PEFT model, `model.save_pretrained()` saves only the adapter. It creates `adapter_model.safetensors`, which holds the values of `A` and `B`, and `adapter_config.json`, which holds the settings. The original 72GB of weights is not saved.
 
@@ -856,6 +867,7 @@ I rented the GPU from RunPod by the hour. On a single pod I ran the smoke test, 
 | Volume Disk | 30GB | Working folder (`/workspace`) for the data, scripts, adapter, and evaluation results |
 | Network Volume | None | The weights are downloaded again each time |
 | Port | 22 (SSH) | |
+{: .table-auto}
 
 <br>
 
@@ -932,6 +944,7 @@ The results were as follows.
 |---|---|
 | Actual elapsed time of one `step()` (measured with `time.time()`) | 10.2 s |
 | Of that, time the GPU actually spent computing (`Self CUDA time total`) | 3.3 s |
+{: .table-auto}
 
 Of the 10.2 seconds, the GPU worked for 3.3 seconds and was idle for the rest. In other words, the GPU is not slow. The CPU is slow at handing work to the GPU.
 
@@ -950,6 +963,7 @@ I solved the performance problem by switching the expert implementation to `grou
 | One example (8,128 tokens) | 10.2 s | 2.5 s |
 | GPU time | 3.3 s | 2.4 s |
 | Speed | 797 tokens/s | 3,255 tokens/s |
+{: .table-auto}
 
 The GPU time is now almost the same as the total time. That means the GPU is working without resting.
 
@@ -969,10 +983,12 @@ tail -f /workspace/train.log
 | Throughput | 24.7 million tokens, about 2,800 tokens/s on average |
 | Peak memory | 77.1GB |
 | Adapter size | 76MB |
+{: .table-auto}
 
 | step | 1-50 | 51-100 | 101-150 | 151-200 | 201-250 | 251-300 | 301-368 |
 |---|---|---|---|---|---|---|---|
 | Average loss | 0.0153 | 0.0075 | 0.0050 | 0.0048 | 0.0038 | 0.0044 | 0.0047 |
+{: .table-auto}
 
 The loss flattened out at 0.004 to 0.005 from around step 150. However, most of the loss comes from the format tokens, so this number alone does not tell whether the filter got better.
 
@@ -1012,6 +1028,7 @@ The metric is document-id F1. For each question, precision, recall, and F1 were 
 |---|---|---|---|---|---|
 | LoRA | 0.938 | 0.937 | 0.945 | 0.904 | 1.21 |
 | Production filter (GEPA prompt) | 0.893 | 0.883 | 0.926 | 0.801 | 1.28 |
+{: .table-auto}
 
 The difference between before and after training also shows clearly in a single real output. Below are the per-document scores for a multi-hop question whose correct documents are 1 and 6.
 
@@ -1020,5 +1037,6 @@ The difference between before and after training also shows clearly in a single 
 | Correct | Y | N | N | N | N | Y | N | N | N | N |
 | Before training | 0.96 | 0.92 | 0.00 | 0.97 | 0.00 | 1.00 | 0.00 | 1.00 | 0.93 | 0.00 |
 | After training | 1.00 | 0.01 | 0.00 | 0.01 | 0.00 | 0.98 | 0.00 | 0.00 | 0.00 | 0.00 |
+{: .table-auto}
 
 Before training, the model gives 0.9 or higher to all 6 documents on a similar topic. After training, only the two correct ones remain. This shows that the model learned "how to say N to a document that merely shares the topic".
