@@ -51,6 +51,11 @@ comments:
     host: "https://comments.hyun-blog.site"
     site_id: "hyun-log"
 
+# 검색엔진 소유 확인. 지우면 확인이 풀린다
+site_verification:
+  google: "UT2b4wIzZgVk3qljOO8O84CiscBpH8uQUosxNMQ8UAg"
+  naver: "b46c9a6ed47a0f51986d2ea9eaace718921eb294"
+
 analytics:
   google:
     tracking_id: "G-GDR66JH5FZ" # false (default), "G-XXXXXXXXXX"

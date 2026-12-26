@@ -10,6 +10,10 @@
 
   <title>{{ seo_title | escape }}{% if seo_title != site.title %} | {{ site.title | escape }}{% endif %}</title>
   <meta name="description" content="{{ seo_description | escape }}">
+  {% if page.url == '/' or page.url == '/index.html' %}
+  <meta name="google-site-verification" content="{{ site.site_verification.google }}">
+  <meta name="naver-site-verification" content="{{ site.site_verification.naver }}">
+  {% endif %}
   <link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico">
 
   <meta property="og:site_name" content="{{ site.title | escape }}">
