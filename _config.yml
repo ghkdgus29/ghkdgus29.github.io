@@ -58,6 +58,8 @@ site_verification:
 analytics:
   google:
     tracking_id: "G-3SG9X68XYN" # false (default), "G-XXXXXXXXXX"
+  goatcounter: # 화면에 보여주는 방문 수
+    code: "hyun-log" # https://hyun-log.goatcounter.com
 
 sass:
   style: compressed

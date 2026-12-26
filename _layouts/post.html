@@ -67,6 +67,8 @@ layout: default
         {% assign date_format = site.theme.date_format | default: "%b %-d, %Y" %}
         {{ page.date | date: date_format }}
       </time><span style="display:inline-block; width: 6px;"></span>
+      {% if page.lang == 'kr' %}{% assign visit_label = "조회" %}{% else %}{% assign visit_label = "Views" %}{% endif %}
+      {% include visit-count.html path=page.url label=visit_label %}
       {% if post %}
         {% assign categories = post.categories %}
       {% else %}

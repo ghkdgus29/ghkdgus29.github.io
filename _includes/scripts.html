@@ -3,3 +3,7 @@
 {% if site.analytics and jekyll.environment == 'production' %}
   {% include /analytics/googleAnalytics.html %}
 {% endif %}
+
+{% if site.analytics.goatcounter.code %}
+  {% include /analytics/goatcounter.html %}
+{% endif %}

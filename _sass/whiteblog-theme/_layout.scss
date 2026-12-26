@@ -703,6 +703,32 @@ li {
   margin-top: 64px;
 }
 
+.visit-count {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 5px;
+  padding: 2px 10px;
+  border: 1.5px solid var(--color-primary);
+  border-radius: 999px;
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.5;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.visit-total {
+  margin: 40px 16px 0;
+}
+
+.visit-count-number {
+  font-variant-numeric: tabular-nums;
+}
+
 #site-footer {
   position: absolute;
   bottom: 0;

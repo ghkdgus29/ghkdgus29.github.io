@@ -1,0 +1,17 @@
+<!-- 화면에 보여주는 방문 수 (GoatCounter) -->
+<script>
+  // 숫자를 못 가져오면(첫 방문 전, 광고 차단기 등) 자리를 숨긴 채로 둔다
+  document.querySelectorAll("[data-visit-path]").forEach(function (el) {
+    fetch("https://{{ site.analytics.goatcounter.code }}.goatcounter.com/counter/" + encodeURIComponent(el.dataset.visitPath) + ".json")
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        el.querySelector(".visit-count-number").textContent = data.count;
+        el.hidden = false;
+      })
+      .catch(function () {});
+  });
+</script>
+{% if jekyll.environment == 'production' %}
+<script data-goatcounter="https://{{ site.analytics.goatcounter.code }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+{% endif %}
