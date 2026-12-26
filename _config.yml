@@ -57,7 +57,7 @@ site_verification:
 
 analytics:
   google:
-    tracking_id: "G-GDR66JH5FZ" # false (default), "G-XXXXXXXXXX"
+    tracking_id: "G-3SG9X68XYN" # false (default), "G-XXXXXXXXXX"
 
 sass:
   style: compressed

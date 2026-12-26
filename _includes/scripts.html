@@ -1,5 +1,5 @@
 <script src="{{ '/assets/js/main.js' | relative_url }}"></script>
 
-{% if site.analytics %}
+{% if site.analytics and jekyll.environment == 'production' %}
   {% include /analytics/googleAnalytics.html %}
 {% endif %}
