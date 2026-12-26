@@ -150,20 +150,18 @@ document.addEventListener("DOMContentLoaded", function() {
     if (nav_kr) nav_kr.style.display = lang === "kr" ? "" : "none";
   }
 
-  // 포스트 페이지: 현재 언어와 선호도가 다르면 대응 언어 버전으로 이동
+  // 포스트 페이지: 선호도와 상관없이 열린 글의 언어를 그대로 보여준다.
+  // 자동으로 이동시키면 검색엔진이 한국어 글을 읽지 못한다.
   const post_lang_data = document.getElementById("post-lang-data");
-  if (post_lang_data) {
-    const current_lang = post_lang_data.dataset.currentLang;
-    const lang_ref = post_lang_data.dataset.langRef;
-    const stored_pref = get_lang();
-    if (stored_pref !== current_lang && lang_ref) {
-      window.location.href = lang_ref;
-      return;
-    }
+  const post_lang = post_lang_data ? post_lang_data.dataset.currentLang : null;
+
+  // 언어를 고른 적이 없는 방문자는 처음 연 글의 언어를 따른다
+  if (post_lang && !localStorage.getItem(PREF_KEY)) {
+    localStorage.setItem(PREF_KEY, post_lang);
   }
 
   // 초기 언어 적용
-  apply_lang(get_lang());
+  apply_lang(post_lang || get_lang());
 
   // 네비게이션 토글 버튼 클릭 이벤트
   const nav_toggle = document.getElementById("nav-lang-toggle");

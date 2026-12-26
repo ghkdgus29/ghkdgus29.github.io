@@ -1,5 +1,7 @@
 # Site Settings
 title: hyun-log
+url: "https://ghkdgus29.github.io"
+description: "Notes on LLMs, RAG, MCP, Python, and backend engineering by hyun, a backend developer."
 author: hyun
 future: true
 
@@ -8,6 +10,8 @@ permalink: /:title/ #/:categories/:title/
 plugins:
   - jekyll-redirect-from
   - jekyll-gist
+  - jekyll-sitemap # sitemap.xml, robots.txt
+  - jekyll-feed # feed.xml
 
 addons:
   back_to_top: true # true (default), false
@@ -29,6 +33,17 @@ exclude:
   - Gemfile.lock
   - whiteblogtheme.gemspec
   - homelab
+
+# 첨부 파일과 검색 페이지는 사이트맵에서 뺀다
+defaults:
+  - scope:
+      path: "assets/attachments"
+    values:
+      sitemap: false
+  - scope:
+      path: "_pages/search.md"
+    values:
+      sitemap: false
 
 comments:
   provider: "remark42" # false (default), "remark42"

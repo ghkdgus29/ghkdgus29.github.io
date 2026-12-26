@@ -1,10 +1,8 @@
 ---
 ---
 <!DOCTYPE html>
-<html lang="{{ page.lang | default: site.lang | default: "en" }}">
+<html lang="{% if page.lang == "kr" %}ko{% else %}{{ page.lang | default: site.lang | default: "en" }}{% endif %}">
 
-<title>{{ site.title }}</title>
-<link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico">
 {% include head.html %}
 
 <body>
