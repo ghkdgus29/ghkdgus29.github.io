@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: Python Bytecode 파헤치기
 date:   2026-03-30 16:57:00 +0900
-excerpt: "Python Bytecode 파헤치기"
+excerpt: "함수 호출, 예외 처리, 클래스가 Python 3.14 bytecode로 실행되는 과정을 dis 모듈과 value stack으로 하나씩 따라가기"
 categories:
  - Engineering
  - Python

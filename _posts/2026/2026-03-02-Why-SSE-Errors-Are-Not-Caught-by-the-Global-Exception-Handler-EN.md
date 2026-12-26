@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: Why SSE Errors Are Not Caught by FastAPI's Global Exception Handler
 date:   2026-03-02 21:06:00 +0900
-excerpt: "Why SSE Errors Are Not Caught by FastAPI's Global Exception Handler"
+excerpt: "Debugging FastAPI and Starlette internals to understand the CancelledError raised when an SSE connection drops, and finding where to handle exceptions during streaming"
 categories:
  - Engineering
  - FastAPI

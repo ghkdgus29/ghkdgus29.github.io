@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: Fine-Tuning a RAG Document Filter with LoRA
 date:   2026-12-06 20:52:00 +0900
-excerpt: "Fine-Tuning a RAG Document Filter with LoRA"
+excerpt: "Raising the F1 of a RAG chatbot's LLM filter, which kept missing the right documents, by fine-tuning it with LoRA. From dataset preparation to a custom training loop and fixing slow training"
 categories:
  - Research
  - LoRA

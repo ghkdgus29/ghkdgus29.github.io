@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: RAG 문서 필터를 LoRA로 파인튜닝하기
 date:   2026-12-06 20:52:00 +0900
-excerpt: "RAG 문서 필터를 LoRA로 파인튜닝하기"
+excerpt: "RAG 챗봇에서 정답 문서를 놓치던 LLM 필터를 LoRA로 파인튜닝해 F1을 높인 과정. 데이터셋 준비부터 학습 루프 구현, 속도 문제 해결까지"
 categories:
  - Research
  - LoRA

@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: vLLM과 PagedAttention 
 date:   2025-09-19 21:12:00 +0000
-excerpt: "vLLM과 PagedAttention"
+excerpt: "vLLM의 LLM 서빙은 왜 빠를까? 논문으로 살펴보는 KV Cache의 GPU 메모리 병목과 이를 줄이는 PagedAttention"
 categories:
  - Research
  - vLLM

@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: Pydantic Transformation of LangGraph State
 date:   2026-03-02 22:00:00 +0900
-excerpt: "Pydantic Transformation of LangGraph State"
+excerpt: "Replacing LangGraph's TypedDict state with a Pydantic model to improve serialization and field access"
 categories:
  - Engineering
  - LangGraph

@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: vLLM and PagedAttention 
 date:   2025-09-19 21:12:00 +0000
-excerpt: "vLLM and PagedAttention"
+excerpt: "Why is vLLM fast at serving LLMs? A paper-based look at the GPU memory bottleneck caused by the KV cache and how PagedAttention eases it"
 categories:
  - Research
  - vLLM

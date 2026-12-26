@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: Homelab Build Log 
 date:   2026-07-14 19:19:00 +0900
-excerpt: "Homelab Build Log"
+excerpt: "Turning a spare laptop into a home server with Ubuntu Server, Cloudflare Tunnel, Tailscale, and GitHub Actions deployments, with no port forwarding"
 categories:
  - Engineering
  - Infra

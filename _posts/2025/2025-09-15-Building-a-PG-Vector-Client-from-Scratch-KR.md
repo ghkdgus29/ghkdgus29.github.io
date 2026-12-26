@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: PG Vector 클라이언트 직접 만들기 
 date:   2025-09-15 21:12:00 +0000
-excerpt: "PG Vector 클라이언트 직접 만들기"
+excerpt: "LangChain의 PGVector 대신, 메타데이터와 임베딩을 RDB 컬럼으로 저장해 DBA가 관리하기 쉬운 벡터 저장소를 직접 구현한 과정"
 categories:
  - Engineering
  - VectorDB

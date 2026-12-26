@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: A Deep Dive into Python Bytecode
 date:   2026-03-30 16:57:00 +0900
-excerpt: "A Deep Dive into Python Bytecode"
+excerpt: "Following how function calls, exception handling, and classes run as Python 3.14 bytecode, step by step with the dis module and the value stack"
 categories:
  - Engineering
  - Python

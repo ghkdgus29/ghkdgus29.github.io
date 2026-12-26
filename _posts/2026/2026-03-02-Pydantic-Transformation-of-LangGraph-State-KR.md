@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: LangGraph State의 Pydantic화
 date:   2026-03-02 22:00:00 +0900
-excerpt: "LangGraph State의 Pydantic화"
+excerpt: "LangGraph의 TypedDict state를 Pydantic 모델로 바꿔 직렬화와 필드 접근 문제를 개선한 방법"
 categories:
  - Engineering
  - LangGraph

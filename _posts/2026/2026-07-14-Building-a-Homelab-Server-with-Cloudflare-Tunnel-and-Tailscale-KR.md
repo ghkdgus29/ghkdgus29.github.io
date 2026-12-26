@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: 홈 서버 구축기 
 date:   2026-07-14 19:19:00 +0900
-excerpt: "홈 서버 구축기"
+excerpt: "남는 노트북에 Ubuntu Server를 설치하고, 포트포워딩 없이 Cloudflare Tunnel과 Tailscale, GitHub Actions로 배포까지 연결한 홈서버 구축 과정"
 categories:
  - Engineering
  - Infra

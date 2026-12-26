@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: 왜 SSE 에러는 FastAPI Global Exception Handler에서 잡히지 않을까
 date:   2026-03-02 21:06:00 +0900
-excerpt: "왜 SSE 에러는 FastAPI Global Exception Handler에서 잡히지 않을까"
+excerpt: "SSE 연결이 끊길 때 생기는 CancelledError를 FastAPI와 Starlette 내부 코드 디버깅을 통해 이해하고, 스트리밍 중 발생한 예외를 처리할 위치 찾기"
 categories:
  - Engineering
  - FastAPI

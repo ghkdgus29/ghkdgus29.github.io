@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: Building a PG Vector Client from Scratch 
 date:   2025-09-15 21:12:00 +0000
-excerpt: "Building a PG Vector Client from Scratch"
+excerpt: "Building a PGVector client that stores metadata and embeddings as regular columns, so DBAs can manage the data more easily than with LangChain's version"
 categories:
  - Engineering
  - VectorDB

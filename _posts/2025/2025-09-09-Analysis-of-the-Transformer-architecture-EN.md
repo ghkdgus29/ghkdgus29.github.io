@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: Analysis of the Transformer architecture 
 date:   2025-09-09 21:12:00 +0000
-excerpt: "Analysis of the Transformer architecture"
+excerpt: "An analysis of the Transformer architecture, which overcomes the limits of RNNs and LSTMs. Covers positional encoding, self-attention, and how the encoder and decoder differ"
 categories:
  - Research
  - Transformer

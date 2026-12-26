@@ -3,7 +3,7 @@ layout: post
 author: Hyun 
 title: 트랜스포머 구조 분석 
 date:   2025-09-09 21:12:00 +0000
-excerpt: "트랜스포머 구조 분석"
+excerpt: "RNN과 LSTM의 한계를 해결한 트랜스포머의 구조 분석. Positional Encoding, Self-Attention, Encoder와 Decoder의 차이"
 categories:
  - Research
  - Transformer
