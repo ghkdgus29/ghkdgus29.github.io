@@ -1,0 +1,26 @@
+---
+layout: null
+sitemap: false
+---
+{%- comment -%} 네이버가 Atom 형식을 받지 않아서 jekyll-feed 대신 RSS 2.0으로 직접 만든다 {%- endcomment -%}
+{%- assign src_abs = 'src="' | append: site.url | append: '/' -%}
+{%- assign href_abs = 'href="' | append: site.url | append: '/' -%}
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>{{ site.title | xml_escape }}</title>
+    <link>{{ '/' | absolute_url }}</link>
+    <description>{{ site.description | xml_escape }}</description>
+    <atom:link href="{{ '/feed.xml' | absolute_url }}" rel="self" type="application/rss+xml"/>
+    <lastBuildDate>{{ site.time | date_to_rfc822 }}</lastBuildDate>
+    {%- for post in site.posts limit: 10 %}
+    <item>
+      <title>{{ post.title | xml_escape }}</title>
+      <link>{{ post.url | absolute_url }}</link>
+      <description>{{ post.content | replace: 'src="/', src_abs | replace: 'href="/', href_abs | xml_escape }}</description>
+      <pubDate>{{ post.date | date_to_rfc822 }}</pubDate>
+      <guid>{{ post.url | absolute_url }}</guid>
+    </item>
+    {%- endfor %}
+  </channel>
+</rss>

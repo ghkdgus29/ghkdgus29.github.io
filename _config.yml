@@ -11,7 +11,6 @@ plugins:
   - jekyll-redirect-from
   - jekyll-gist
   - jekyll-sitemap # sitemap.xml, robots.txt
-  - jekyll-feed # feed.xml
 
 addons:
   back_to_top: true # true (default), false

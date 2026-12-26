@@ -10,7 +10,6 @@ gem 'sass-embedded', '~> 1.75'
 
 gem "jekyll-gist"
 gem "jekyll-sitemap"
-gem "jekyll-feed"
 gem "imgkit"
 gem "wkhtmltoimage-binary"
 
