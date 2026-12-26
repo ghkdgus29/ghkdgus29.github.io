@@ -31,6 +31,11 @@ services:
       # 모든 댓글을 승인 없이 바로 보여 준다. 기본값(links)은 링크가 든 댓글을 승인 전까지 숨긴다
       PREMODERATION: none
 
+      # 새 댓글이 달리거나 수정되면 텔레그램으로 알려 준다. 토큰이 비어 있으면 알림만 꺼진다
+      NOTIFY_ADMINS: telegram
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      NOTIFY_TELEGRAM_CHAN: ${NOTIFY_TELEGRAM_CHAN:-}
+
       # 자동 백업은 ./var/backup에 쌓인다
       MAX_BACKUP_FILES: "30"
     volumes:
