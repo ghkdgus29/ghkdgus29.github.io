@@ -28,11 +28,13 @@ exclude:
   - Gemfile
   - Gemfile.lock
   - whiteblogtheme.gemspec
+  - homelab
 
 comments:
-  provider: "disqus" # false (default), "disqus"
-  disqus:
-    shortname: "vmsilvamolina"
+  provider: "remark42" # false (default), "remark42"
+  remark42: # 서버 설정은 homelab/remark42
+    host: "https://comments.hyun-blog.site"
+    site_id: "hyun-log"
 
 analytics:
   google:

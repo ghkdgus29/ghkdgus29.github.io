@@ -6,3 +6,7 @@ Gemfile.lock
 .vscode
 
 .DS_Store
+
+# 댓글 서버의 비밀 값과 데이터
+homelab/**/.env
+homelab/**/var/

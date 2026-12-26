@@ -1,0 +1,52 @@
+# 블로그 댓글 서버 (Remark42)
+# 비밀 값과 주소는 같은 폴더의 .env에서 읽는다. 항목은 .env.example 참고.
+# 다른 프로젝트와 분리된 hyun-blog_default 네트워크에서 돈다.
+name: hyun-blog
+
+services:
+  remark42:
+    image: ghcr.io/umputun/remark42:v1.19.0
+    restart: unless-stopped
+    environment:
+      REMARK_URL: ${REMARK_URL:?.env에 REMARK_URL을 넣어 주세요}
+      SECRET: ${SECRET:?.env에 SECRET을 넣어 주세요}
+      SITE: hyun-log
+      TIME_ZONE: Asia/Seoul
+      APP_UID: ${APP_UID:-1000}
+
+      # 댓글창을 띄울 수 있는 사이트
+      ALLOWED_HOSTS: "'self',https://ghkdgus29.github.io"
+
+      # 이름만 입력하면 댓글을 달 수 있다
+      AUTH_ANON: "true"
+
+      # GitHub 로그인. 관리자 계정에 필요하며, 값이 비어 있으면 꺼진다
+      AUTH_GITHUB_CID: ${AUTH_GITHUB_CID:-}
+      AUTH_GITHUB_CSEC: ${AUTH_GITHUB_CSEC:-}
+      ADMIN_SHARED_ID: ${ADMIN_SHARED_ID:-}
+
+      # 터널 컨테이너가 전달한 방문자 IP만 믿는다 (IP별 요청 제한에 쓰임)
+      TRUSTED_PROXY: 172.16.0.0/12
+
+      # 모든 댓글을 승인 없이 바로 보여 준다. 기본값(links)은 링크가 든 댓글을 승인 전까지 숨긴다
+      PREMODERATION: none
+
+      # 자동 백업은 ./var/backup에 쌓인다
+      MAX_BACKUP_FILES: "30"
+    volumes:
+      - ./var:/srv/var
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Cloudflare 대시보드에서 공개 주소를 http://remark42:8080 으로 연결한다
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.3
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?.env에 TUNNEL_TOKEN을 넣어 주세요}
+    depends_on:
+      - remark42

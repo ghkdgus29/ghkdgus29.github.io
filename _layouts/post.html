@@ -93,12 +93,10 @@ layout: default
     {% if site.addons.back_to_top %}
       {% include backtotop.html %}
     {% endif %} -->
-
-    {% if site.comments.provider%}
-      {% if site.comments.provider == "disqus" %}
-        {% include comments-providers/disqus.html %}
-      {% endif %}
-    {% endif %}
   </div>
+
+  {% if site.comments.provider == "remark42" %}
+    {% include comments-providers/remark42.html %}
+  {% endif %}
 
 </article>
