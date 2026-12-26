@@ -1,0 +1,5 @@
+{% if page.lang == 'kr' %}{% assign today_label = "오늘" %}{% assign total_label = "누적" %}{% else %}{% assign today_label = "Today" %}{% assign total_label = "Total" %}{% endif %}
+<aside id="visitor-counter" aria-label="Visitors" hidden>
+  <div><span>{{ today_label }}</span><strong id="visitors-today"></strong></div>
+  <div><span>{{ total_label }}</span><strong id="visitors-total"></strong></div>
+</aside>

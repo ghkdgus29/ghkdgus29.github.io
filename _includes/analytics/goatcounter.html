@@ -1,18 +1,41 @@
-<!-- 화면에 보여주는 방문 수 (GoatCounter) -->
+<!-- 화면에 보여주는 오늘·누적 방문자 수 (GoatCounter) -->
 <script>
-  // 첫 방문 전인 글은 404와 함께 "0"이 오고, 그 답이 4시간 동안 캐시된다.
-  // 지금 보고 있는 사람이 있으니 0 대신 1로 보여준다.
-  // 광고 차단기 등으로 답을 못 받으면 자리를 숨긴 채로 둔다.
-  document.querySelectorAll("[data-visit-path]").forEach(function (el) {
-    fetch("https://{{ site.analytics.goatcounter.code }}.goatcounter.com/counter/" + encodeURIComponent(el.dataset.visitPath) + ".json")
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        el.querySelector(".visit-count-number").textContent = data.count === "0" ? "1" : data.count;
-        el.hidden = false;
+  {
+    const SITE = "https://{{ site.analytics.goatcounter.code }}.goatcounter.com";
+    const SENT_KEY = "visitorCountedOn";
+    // 한국 시간 기준 날짜 (YYYY-MM-DD)
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+
+    // GoatCounter의 기본 집계는 글마다 따로 세므로,
+    // 방문자 수는 브라우저마다 하루에 한 번만 보내는 이벤트로 센다.
+    window.count_visitor = function () {
+      try {
+        if (localStorage.getItem(SENT_KEY) === today || goatcounter.filter()) return;
+        goatcounter.count({ path: "visitor", title: "누적 방문자", event: true });
+        goatcounter.count({ path: "visitor-" + today, title: "방문자 " + today, event: true });
+        localStorage.setItem(SENT_KEY, today);
+      } catch (e) {}
+    };
+
+    const load_count = function (path) {
+      return fetch(SITE + "/counter/" + path + ".json")
+        .then(function (res) { return res.json(); })
+        .then(function (data) { return Number(data.count.replace(/\D/g, "")); });
+    };
+
+    // GoatCounter의 답은 최대 4시간 동안 캐시된다.
+    // 지금 보고 있는 사람이 있으니 최소 1로 보여주고, 답을 못 받으면 숨긴 채로 둔다.
+    Promise.all([load_count("visitor-" + today), load_count("visitor")])
+      .then(function (counts) {
+        const today_count = Math.max(counts[0], 1);
+        const total_count = Math.max(counts[1], today_count);
+        document.getElementById("visitors-today").textContent = today_count.toLocaleString();
+        document.getElementById("visitors-total").textContent = total_count.toLocaleString();
+        document.getElementById("visitor-counter").hidden = false;
       })
       .catch(function () {});
-  });
+  }
 </script>
 {% if jekyll.environment == 'production' %}
-<script data-goatcounter="https://{{ site.analytics.goatcounter.code }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<script data-goatcounter="https://{{ site.analytics.goatcounter.code }}.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="count_visitor()"></script>
 {% endif %}

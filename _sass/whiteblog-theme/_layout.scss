@@ -703,30 +703,48 @@ li {
   margin-top: 64px;
 }
 
-.visit-count {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: middle;
-  gap: 5px;
-  padding: 2px 10px;
-  border: 1.5px solid var(--color-primary);
-  border-radius: 999px;
-  color: var(--color-primary);
+// 오늘·누적 방문자 수. 옆에 공간이 없는 화면에서는 글 아래에 놓인다
+#visitor-counter {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 0 1rem 5rem;
   font-size: 0.85rem;
-  font-weight: 700;
-  line-height: 1.5;
 
   &[hidden] {
     display: none;
   }
+
+  div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+
+  strong {
+    color: var(--color-primary);
+    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
-.visit-total {
-  margin: 40px 16px 0;
-}
-
-.visit-count-number {
-  font-variant-numeric: tabular-nums;
+@media screen and (min-width: 1200px) {
+  #visitor-counter {
+    position: fixed;
+    top: 50%;
+    left: 1.5rem;
+    transform: translateY(-50%);
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 120px;
+    padding: 0.75rem 1rem;
+    background: var(--color-bg);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    z-index: 100;
+  }
 }
 
 #site-footer {
